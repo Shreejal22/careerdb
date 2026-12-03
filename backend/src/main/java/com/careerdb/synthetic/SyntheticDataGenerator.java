@@ -176,8 +176,9 @@ public class SyntheticDataGenerator implements CommandLineRunner {
         saveGroundTruthToDb(allGroundTruth);
 
         System.out.println("Data Generation Complete in " + (System.currentTimeMillis() - start) + "ms.");
-        // Refresh materialized views so analytics queries return data immediately
+
         System.out.println("Refreshing materialized views...");
+        jdbcTemplate.execute("REFRESH MATERIALIZED VIEW CONCURRENTLY mv_company_stint"); // <-- ADD THIS
         jdbcTemplate.execute("REFRESH MATERIALIZED VIEW CONCURRENTLY mv_monthly_headcount");
         jdbcTemplate.execute("REFRESH MATERIALIZED VIEW CONCURRENTLY mv_monthly_hires_exits");
         jdbcTemplate.execute("REFRESH MATERIALIZED VIEW CONCURRENTLY mv_company_transitions");
