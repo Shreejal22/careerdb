@@ -123,17 +123,50 @@ generator:
     typo-rate: 0.10
     known-variants:
       IT_SERVICES:
-        - "Meridian Infotech Pvt Ltd"
-        - "Meridian Infotech Limited"
-        - "Meridian IT"
+        - "{name} Pvt Ltd"
+        - "{name} Limited"
+        - "{first} IT"
       CONSULTING:
-        - "Halden Consulting"
-        - "Halden Global"
+        - "{first} Consulting"
+        - "{first} Global"
+      PRODUCT:
+        - "{first} Labs"
+        - "{name} India"
+      FINTECH:
+        - "{first} Payments"
+        - "{name} Finance"
+      ECOMMERCE:
+        - "{first} Retail"
+        - "{name} Commerce"
+      FOOD_DELIVERY:
+        - "{first} Foods"
+        - "{name} Delivery"
+      HARDWARE:
+        - "{first} Tech"
+        - "{name} Devices"
     heldout-variants:
       IT_SERVICES:
-        - "Meridian Info"
-        - "Infotech Meridian"
-        - "Meridian Infotech Corp"
+        - "{first} Info"
+        - "{last} {first}"
+        - "{name} Corp"
+      CONSULTING:
+        - "{last} {first}"
+        - "{first} Advisory"
+      PRODUCT:
+        - "{last} {first}"
+        - "{first} Systems"
+      FINTECH:
+        - "{last} {first}"
+        - "{first} Fin"
+      ECOMMERCE:
+        - "{last} {first}"
+        - "{first} Mart"
+      FOOD_DELIVERY:
+        - "{last} {first}"
+        - "{first} Express"
+      HARDWARE:
+        - "{last} {first}"
+        - "{first} Micro"
 
   patterns:
     exodus-company-name: "Aranya Technologies"

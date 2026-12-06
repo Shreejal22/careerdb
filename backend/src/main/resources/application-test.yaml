@@ -78,12 +78,18 @@ generator:
     typo-rate: 0.10
     known-variants:
       IT_SERVICES:
-        - "Meridian Infotech Pvt Ltd"
-        - "Meridian IT"
+        - "{name} Pvt Ltd"
+        - "{first} IT"
+      CONSULTING:
+        - "{first} Consulting"
+        - "{first} Global"
     heldout-variants:
       IT_SERVICES:
-        - "Meridian Info"
-        - "Infotech Meridian"
+        - "{first} Info"
+        - "{last} {first}"
+      CONSULTING:
+        - "{last} {first}"
+        - "{first} Advisory"
 
   patterns:
     exodus-company-name: "Aranya Technologies"

@@ -623,7 +623,7 @@ public class SyntheticDataGenerator implements CommandLineRunner {
                 String canonicalNorm = CompanyNameNormalizer.normalize(c.getCanonicalName());
 
                 for (String alias : aliases) {
-                    String raw = alias.replace("{name}", c.getCanonicalName());
+                    String raw = noiseService.expandVariantTemplate(alias, c.getCanonicalName());
                     String normalized = CompanyNameNormalizer.normalize(raw);
 
                     if (normalized.equals(canonicalNorm)) {

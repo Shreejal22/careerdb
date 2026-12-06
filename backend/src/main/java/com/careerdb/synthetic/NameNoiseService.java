@@ -51,10 +51,23 @@ public class NameNoiseService {
         }
 
         String chosenVariant = variants.get(random.nextInt(variants.size()));
-        String rawText = chosenVariant.replace("{name}", company.getCanonicalName());
+        String rawText = expandVariantTemplate(chosenVariant, company.getCanonicalName());
         String label = useHeldout ? "HELDOUT_ALIAS" : "KNOWN_ALIAS";
 
         return new NoiseResult(rawText, label);
+    }
+
+    public String expandVariantTemplate(String template, String canonicalName) {
+        if (template == null || canonicalName == null || canonicalName.isBlank()) {
+            return canonicalName == null ? "" : canonicalName;
+        }
+        String[] parts = canonicalName.trim().split("\\s+");
+        String first = parts[0];
+        String last = parts[parts.length - 1];
+        return template
+                .replace("{name}", canonicalName)
+                .replace("{first}", first)
+                .replace("{last}", last);
     }
 
     private String makeTypo(String s) {

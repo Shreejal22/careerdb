@@ -1,24 +1,26 @@
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+import type { ReactNode } from 'react';
 
 interface HiresExitsData {
   month: string;
-  hires: number;
-  rehires: number;
-  exits: number;
+  hires: number | null;
+  rehires: number | null;
+  exits: number | null;
+  suppressed?: boolean;
 }
 
 export function HiresExitsChart({ data }: { data: HiresExitsData[] }) {
-  const formatXAxis = (val: any) => {
+  const formatXAxis = (val: string | number): string => {
     if (typeof val !== 'string') return '';
     const [year, month] = val.split('-');
-    const date = new Date(parseInt(year), parseInt(month) - 1);
+    const date = new Date(parseInt(year, 10), parseInt(month, 10) - 1);
     return date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' });
   };
 
-  const formatTooltipLabel = (label: any) => {
+  const formatTooltipLabel = (label: ReactNode): string => {
     if (typeof label !== 'string') return '';
     const [year, month] = label.split('-');
-    const date = new Date(parseInt(year), parseInt(month) - 1);
+    const date = new Date(parseInt(year, 10), parseInt(month, 10) - 1);
     return date.toLocaleDateString('en-US', { month: 'long', year: 'numeric' });
   };
 
@@ -40,8 +42,9 @@ export function HiresExitsChart({ data }: { data: HiresExitsData[] }) {
                 labelFormatter={formatTooltipLabel}
             />
             <Legend />
-            <Line type="monotone" dataKey="hires" name="Hires" stroke="#82ca9d" strokeWidth={2} dot={false} />
-            <Line type="monotone" dataKey="exits" name="Exits" stroke="#ff7300" strokeWidth={2} dot={false} />
+            <Line type="monotone" dataKey="hires" name="Hires" stroke="#82ca9d" strokeWidth={2} dot={false} connectNulls={false} />
+            <Line type="monotone" dataKey="rehires" name="Rehires" stroke="#3b82f6" strokeWidth={2} dot={false} connectNulls={false} />
+            <Line type="monotone" dataKey="exits" name="Exits" stroke="#ff7300" strokeWidth={2} dot={false} connectNulls={false} />
           </LineChart>
         </ResponsiveContainer>
       </div>

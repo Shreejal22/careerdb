@@ -10,6 +10,8 @@ import java.util.*;
 @Service
 public class AnalyticsService {
 
+    private static final int K_ANONYMITY = 5;
+
     private final JdbcTemplate jdbcTemplate;
 
     public AnalyticsService(JdbcTemplate jdbcTemplate) {
@@ -17,14 +19,34 @@ public class AnalyticsService {
     }
 
     public List<Map<String, Object>> getHeadcount(UUID companyId) {
-        // Format date to YYYY-MM to fix timezone bug
-        String sql = "SELECT TO_CHAR(month_start, 'YYYY-MM') AS month, headcount FROM mv_monthly_headcount WHERE company_id = ? ORDER BY month_start";
-        return jdbcTemplate.queryForList(sql, companyId);
+        // Format date to YYYY-MM to fix timezone bug; suppress counts below k=5
+        String sql = """
+            SELECT
+                TO_CHAR(month_start, 'YYYY-MM') AS month,
+                CASE WHEN headcount < ? THEN NULL ELSE headcount END AS headcount,
+                (headcount < ?) AS suppressed
+            FROM mv_monthly_headcount
+            WHERE company_id = ?
+            ORDER BY month_start
+        """;
+        return jdbcTemplate.queryForList(sql, K_ANONYMITY, K_ANONYMITY, companyId);
     }
 
     public List<Map<String, Object>> getHiresExits(UUID companyId) {
-        String sql = "SELECT TO_CHAR(month_start, 'YYYY-MM') AS month, hires, rehires, exits FROM mv_monthly_hires_exits WHERE company_id = ? ORDER BY month_start";
-        return jdbcTemplate.queryForList(sql, companyId);
+        String sql = """
+            SELECT
+                TO_CHAR(he.month_start, 'YYYY-MM') AS month,
+                CASE WHEN COALESCE(mh.headcount, 0) < ? THEN NULL ELSE he.hires END AS hires,
+                CASE WHEN COALESCE(mh.headcount, 0) < ? THEN NULL ELSE he.rehires END AS rehires,
+                CASE WHEN COALESCE(mh.headcount, 0) < ? THEN NULL ELSE he.exits END AS exits,
+                (COALESCE(mh.headcount, 0) < ?) AS suppressed
+            FROM mv_monthly_hires_exits he
+            LEFT JOIN mv_monthly_headcount mh
+                ON mh.company_id = he.company_id AND mh.month_start = he.month_start
+            WHERE he.company_id = ?
+            ORDER BY he.month_start
+        """;
+        return jdbcTemplate.queryForList(sql, K_ANONYMITY, K_ANONYMITY, K_ANONYMITY, K_ANONYMITY, companyId);
     }
 
     public List<Map<String, Object>> getAlumniFlow(UUID companyId) {
@@ -33,9 +55,10 @@ public class AnalyticsService {
             FROM mv_company_transitions t
             JOIN company c ON c.id = t.to_company_id
             WHERE t.from_company_id = ?
+              AND t.transitions >= ?
             ORDER BY t.transitions DESC LIMIT 10
         """;
-        return jdbcTemplate.queryForList(sql, companyId);
+        return jdbcTemplate.queryForList(sql, companyId, K_ANONYMITY);
     }
 
     public Map<String, Object> getTenureAndBoomerang(UUID companyId) {
@@ -61,36 +84,52 @@ public class AnalyticsService {
             }
         }
 
-        // 3. Calculate Kaplan-Meier median (returns 0 if events is empty)
-        double kmMedianDays = calculateKaplanMeierMedian(events);
+        // 3. Calculate Kaplan-Meier median (null if not enough data or survival > 0.5)
+        Double kmMedianDays = events.size() >= K_ANONYMITY ? calculateKaplanMeierMedian(events) : null;
 
         // 4. Fetch boomerang stats from the view. Use queryForList to avoid exception if empty.
         String sql = "SELECT completed_stints, mean_days, median_days, leavers, returners, boomerang_rate FROM mv_tenure_boomerang WHERE company_id = ?";
         List<Map<String, Object>> boomerangResults = jdbcTemplate.queryForList(sql, companyId);
 
-        Map<String, Object> result;
+        Map<String, Object> result = new HashMap<>();
         if (boomerangResults.isEmpty()) {
-            // Return default values if no data exists
-            result = new HashMap<>();
             result.put("completed_stints", 0);
-            result.put("mean_days", 0.0);
-            result.put("median_days", 0.0);
+            result.put("mean_days", null);
+            result.put("median_days", null);
             result.put("leavers", 0);
             result.put("returners", 0);
-            result.put("boomerang_rate", 0.0);
+            result.put("boomerang_rate", null);
         } else {
-            result = boomerangResults.get(0);
+            result.putAll(boomerangResults.get(0));
         }
 
-        // 5. Add KM median and sample size
+        // Enforce k-anonymity (k = 5) on tenure and boomerang metrics
+        int sampleSize = events.size();
+        boolean tenureSuppressed = sampleSize < K_ANONYMITY;
+        long leaversCount = result.get("leavers") instanceof Number n ? n.longValue() : 0L;
+        boolean boomerangSuppressed = leaversCount < K_ANONYMITY;
+
+        if (tenureSuppressed) {
+            result.put("completed_stints", null);
+            result.put("mean_days", null);
+            result.put("median_days", null);
+        }
+        if (boomerangSuppressed) {
+            result.put("leavers", null);
+            result.put("returners", null);
+            result.put("boomerang_rate", null);
+        }
+
         result.put("kaplan_meier_median_days", kmMedianDays);
-        result.put("sample_size", events.size());
+        result.put("sample_size", sampleSize);
+        result.put("tenure_suppressed", tenureSuppressed);
+        result.put("boomerang_suppressed", boomerangSuppressed);
 
         return result;
     }
 
-    private double calculateKaplanMeierMedian(List<DurationEvent> events) {
-        if (events.isEmpty()) return 0.0;
+    private Double calculateKaplanMeierMedian(List<DurationEvent> events) {
+        if (events.isEmpty()) return null;
 
         events.sort(Comparator.comparingLong(DurationEvent::days));
         int n = events.size();
@@ -116,13 +155,13 @@ public class AnalyticsService {
             }
 
             if (survivalProb <= 0.5) {
-                return current.days();
+                return (double) current.days();
             }
 
             atRisk -= (eventsAtTime + censoredAtTime);
             i = j - 1;
         }
-        return events.get(n - 1).days();
+        return null;
     }
 
     private record DurationEvent(long days, boolean isEvent) {}
