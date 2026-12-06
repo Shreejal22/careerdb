@@ -51,8 +51,14 @@ public class SecurityConfig {
                                 "/analytics/**",
                                 "/api/companies/**",
                                 "/companies/**",
+                                "/api/compare/**",
+                                "/compare/**",
                                 "/api/search/**",
                                 "/search/**",
+                                "/api/roles/**",
+                                "/roles/**",
+                                "/api/trajectory/**",
+                                "/trajectory/**",
                                 "/actuator/**",
                                 "/error"
                         ).permitAll()

@@ -1,5 +1,7 @@
 package com.careerdb.analytics;
 
+import com.careerdb.common.KaplanMeierCalculator;
+import com.careerdb.common.KaplanMeierCalculator.DurationEvent;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
@@ -50,15 +52,20 @@ public class AnalyticsService {
     }
 
     public List<Map<String, Object>> getAlumniFlow(UUID companyId) {
+        return getAlumniFlow(companyId, 10);
+    }
+
+    public List<Map<String, Object>> getAlumniFlow(UUID companyId, int limit) {
+        int clampedLimit = Math.max(1, Math.min(25, limit));
         String sql = """
             SELECT c.canonical_name AS destination_name, t.transitions
             FROM mv_company_transitions t
             JOIN company c ON c.id = t.to_company_id
             WHERE t.from_company_id = ?
               AND t.transitions >= ?
-            ORDER BY t.transitions DESC LIMIT 10
+            ORDER BY t.transitions DESC LIMIT ?
         """;
-        return jdbcTemplate.queryForList(sql, companyId, K_ANONYMITY);
+        return jdbcTemplate.queryForList(sql, companyId, K_ANONYMITY, clampedLimit);
     }
 
     public Map<String, Object> getTenureAndBoomerang(UUID companyId) {
@@ -76,16 +83,18 @@ public class AnalyticsService {
 
             if (endSqlDate != null) {
                 LocalDate end = endSqlDate.toLocalDate();
-                long days = ChronoUnit.DAYS.between(start, end);
+                long days = Math.max(0L, ChronoUnit.DAYS.between(start, end));
                 events.add(new DurationEvent(days, true)); // Event occurred
             } else {
-                long days = ChronoUnit.DAYS.between(start, observationEnd);
+                long days = Math.max(0L, ChronoUnit.DAYS.between(start, observationEnd));
                 events.add(new DurationEvent(days, false)); // Censored
             }
         }
 
         // 3. Calculate Kaplan-Meier median (null if not enough data or survival > 0.5)
-        Double kmMedianDays = events.size() >= K_ANONYMITY ? calculateKaplanMeierMedian(events) : null;
+        Double kmMedianDays = events.size() >= K_ANONYMITY
+                ? KaplanMeierCalculator.compute(events).medianDays()
+                : null;
 
         // 4. Fetch boomerang stats from the view. Use queryForList to avoid exception if empty.
         String sql = "SELECT completed_stints, mean_days, median_days, leavers, returners, boomerang_rate FROM mv_tenure_boomerang WHERE company_id = ?";
@@ -118,6 +127,8 @@ public class AnalyticsService {
             result.put("leavers", null);
             result.put("returners", null);
             result.put("boomerang_rate", null);
+        } else if (result.get("boomerang_rate") == null) {
+            result.put("boomerang_rate", 0.0);
         }
 
         result.put("kaplan_meier_median_days", kmMedianDays);
@@ -127,42 +138,4 @@ public class AnalyticsService {
 
         return result;
     }
-
-    private Double calculateKaplanMeierMedian(List<DurationEvent> events) {
-        if (events.isEmpty()) return null;
-
-        events.sort(Comparator.comparingLong(DurationEvent::days));
-        int n = events.size();
-        double survivalProb = 1.0;
-        int atRisk = n;
-
-        for (int i = 0; i < n; i++) {
-            DurationEvent current = events.get(i);
-            int eventsAtTime = 0;
-            int censoredAtTime = 0;
-            int j = i;
-            while (j < n && events.get(j).days() == current.days()) {
-                if (events.get(j).isEvent()) {
-                    eventsAtTime++;
-                } else {
-                    censoredAtTime++;
-                }
-                j++;
-            }
-
-            if (eventsAtTime > 0) {
-                survivalProb *= (1.0 - ((double) eventsAtTime / atRisk));
-            }
-
-            if (survivalProb <= 0.5) {
-                return (double) current.days();
-            }
-
-            atRisk -= (eventsAtTime + censoredAtTime);
-            i = j - 1;
-        }
-        return null;
-    }
-
-    private record DurationEvent(long days, boolean isEvent) {}
 }

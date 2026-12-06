@@ -101,12 +101,28 @@ public class SyntheticDataGenerator implements CommandLineRunner {
             )
     );
 
-    private static final Map<Integer, List<String>> TITLE_VARIANTS = Map.of(
-            1, List.of("Junior Engineer", "Jr. Software Engineer", "Associate Software Engineer", "SDE-1", "Software Engineer Trainee", "Graduate Engineer Trainee"),
-            2, List.of("Software Engineer", "SDE-1", "Software Development Engineer", "Member of Technical Staff", "Engineer"),
-            3, List.of("Senior Engineer", "Sr. Software Engineer", "SDE-2", "Senior Software Developer", "Senior MTS"),
-            4, List.of("Lead Engineer", "Tech Lead", "Staff Software Engineer", "SDE-3", "Principal Member of Technical Staff"),
-            5, List.of("Principal Engineer", "Staff Engineer", "Director of Engineering", "Engineering Architect", "Distinguished Engineer")
+    private static final Map<String, Map<Integer, List<String>>> FAMILY_TITLE_VARIANTS = Map.of(
+            "Engineering", Map.of(
+                    1, List.of("Junior Engineer", "Jr. Software Engineer", "Associate Software Engineer", "SDE-1", "Software Engineer Trainee", "Graduate Engineer Trainee"),
+                    2, List.of("Software Engineer", "SDE-1", "Software Development Engineer", "Member of Technical Staff"),
+                    3, List.of("Senior Engineer", "Sr. Software Engineer", "SDE-2", "Senior Software Developer", "Senior MTS"),
+                    4, List.of("Lead Engineer", "Tech Lead", "Staff Software Engineer", "SDE-3", "Principal Member of Technical Staff"),
+                    5, List.of("Principal Engineer", "Staff Engineer", "Director of Engineering", "Engineering Architect", "Distinguished Engineer")
+            ),
+            "Data", Map.of(
+                    1, List.of("Junior Data Analyst", "Data Analyst", "Associate Data Scientist"),
+                    2, List.of("Data Scientist", "ML Engineer", "Analytics Engineer"),
+                    3, List.of("Senior Data Scientist", "Sr. ML Engineer", "Senior Analytics Engineer"),
+                    4, List.of("Lead Data Scientist", "Staff Data Scientist", "Data Science Lead"),
+                    5, List.of("Principal Data Scientist", "Head of Data Science", "Director of Data")
+            ),
+            "Product", Map.of(
+                    1, List.of("Associate Product Manager", "APM", "Junior Product Analyst"),
+                    2, List.of("Product Manager", "PM", "Technical Product Manager"),
+                    3, List.of("Senior Product Manager", "Sr. PM", "Senior Technical PM"),
+                    4, List.of("Lead Product Manager", "Group Product Manager", "Principal PM"),
+                    5, List.of("VP of Product", "Director of Product", "Head of Product")
+            )
     );
 
     private final GeneratorProperties props;
@@ -183,6 +199,8 @@ public class SyntheticDataGenerator implements CommandLineRunner {
         jdbcTemplate.execute("REFRESH MATERIALIZED VIEW CONCURRENTLY mv_monthly_hires_exits");
         jdbcTemplate.execute("REFRESH MATERIALIZED VIEW CONCURRENTLY mv_company_transitions");
         jdbcTemplate.execute("REFRESH MATERIALIZED VIEW CONCURRENTLY mv_tenure_boomerang");
+        jdbcTemplate.execute("REFRESH MATERIALIZED VIEW CONCURRENTLY mv_role_transitions");
+
     }
 
     // --- COMPANY GENERATION ---
@@ -281,15 +299,23 @@ public class SyntheticDataGenerator implements CommandLineRunner {
 
     private List<RoleCanonical> createRoles() {
         List<RoleCanonical> roles = new ArrayList<>();
-        String[] titles = {"Junior Engineer", "Engineer", "Senior Engineer", "Lead Engineer", "Principal Engineer"};
+        Map<String, String[]> ladders = Map.of(
+                "Engineering", new String[]{"Junior Engineer", "Engineer", "Senior Engineer", "Lead Engineer", "Principal Engineer"},
+                "Data", new String[]{"Junior Data Analyst", "Data Scientist", "Senior Data Scientist", "Lead Data Scientist", "Principal Data Scientist"},
+                "Product", new String[]{"Associate Product Manager", "Product Manager", "Senior Product Manager", "Lead Product Manager", "VP of Product"}
+        );
 
-        for (int i = 0; i < titles.length; i++) {
-            RoleCanonical r = new RoleCanonical();
-            r.setId(UUID.randomUUID());
-            r.setName(titles[i]);
-            r.setFamily("Engineering");
-            r.setLevel(i + 1);
-            roles.add(r);
+        for (Map.Entry<String, String[]> entry : ladders.entrySet()) {
+            String family = entry.getKey();
+            String[] titles = entry.getValue();
+            for (int i = 0; i < titles.length; i++) {
+                RoleCanonical r = new RoleCanonical();
+                r.setId(UUID.randomUUID());
+                r.setName(titles[i]);
+                r.setFamily(family);
+                r.setLevel(i + 1);
+                roles.add(r);
+            }
         }
         return roles;
     }
@@ -383,6 +409,8 @@ public class SyntheticDataGenerator implements CommandLineRunner {
             currentCompany = pickCandidateCompany(companies, null, patterns, currentDate);
         }
 
+        String currentFamily = pickInitialRoleFamily(currentCompany.getIndustry());
+
         // (1) Track stintStart so every employment has end_date >= start_date
         LocalDate stintStart = currentDate;
 
@@ -397,7 +425,7 @@ public class SyntheticDataGenerator implements CommandLineRunner {
                 throw new IllegalStateException("Infinite loop detected for person " + personId + " on date " + currentDate);
             }
 
-            currentRole = findRoleByLevel(roles, currentLevel);
+            currentRole = findRoleByFamilyAndLevel(roles, currentFamily, currentLevel);
 
             // (2) Monthly hazard with exodus multiplier and capped probability
             double monthlyExitProb = calculateMonthlyExitProb(currentCompany, currentLevel, currentDate, patterns);
@@ -474,6 +502,7 @@ public class SyntheticDataGenerator implements CommandLineRunner {
                     if (samplingRandom.nextDouble() < 0.20) {
                         currentLevel = Math.min(5, currentLevel + 1);
                     }
+                    currentFamily = maybePivotRoleFamily(currentFamily, currentLevel, nextCompany.getIndustry());
                 }
 
                 currentCompany = nextCompany;
@@ -501,7 +530,7 @@ public class SyntheticDataGenerator implements CommandLineRunner {
 
         // (1) Open stint: only record if the person hasn't left the dataset and stintStart is before observation end
         if (!leftDataset && stintStart.isBefore(props.getObservationEnd())) {
-            currentRole = findRoleByLevel(roles, currentLevel);
+            currentRole = findRoleByFamilyAndLevel(roles, currentFamily, currentLevel);
             recordEmployment(personId, currentCompany, currentRole, stintStart, null, outEmployments, outTruth);
         }
     }
@@ -574,8 +603,36 @@ public class SyntheticDataGenerator implements CommandLineRunner {
         return WeightedRandomSelector.pick(weights, samplingRandom);
     }
 
-    private RoleCanonical findRoleByLevel(List<RoleCanonical> roles, int level) {
-        return roles.stream().filter(r -> r.getLevel() == level).findFirst().orElse(roles.get(0));
+    private String pickInitialRoleFamily(String industry) {
+        double r = samplingRandom.nextDouble();
+        if ("PRODUCT".equals(industry) || "FINTECH".equals(industry) || "ECOMMERCE".equals(industry)) {
+            if (r < 0.62) return "Engineering";
+            if (r < 0.82) return "Data";
+            return "Product";
+        }
+        if (r < 0.72) return "Engineering";
+        if (r < 0.88) return "Data";
+        return "Product";
+    }
+
+    private String maybePivotRoleFamily(String currentFamily, int level, String nextIndustry) {
+        double pivotChance = ("PRODUCT".equals(nextIndustry) || "FINTECH".equals(nextIndustry)) ? 0.18 : 0.10;
+        if (level >= 2 && samplingRandom.nextDouble() < pivotChance) {
+            return switch (currentFamily) {
+                case "Engineering" -> samplingRandom.nextDouble() < 0.55 ? "Product" : "Data";
+                case "Data" -> samplingRandom.nextDouble() < 0.60 ? "Engineering" : "Product";
+                case "Product" -> samplingRandom.nextDouble() < 0.65 ? "Engineering" : "Data";
+                default -> currentFamily;
+            };
+        }
+        return currentFamily;
+    }
+
+    private RoleCanonical findRoleByFamilyAndLevel(List<RoleCanonical> roles, String family, int level) {
+        return roles.stream()
+                .filter(r -> r.getFamily().equals(family) && r.getLevel() == level)
+                .findFirst()
+                .orElseGet(() -> roles.stream().filter(r -> r.getLevel() == level).findFirst().orElse(roles.get(0)));
     }
 
     // (7) Title variants
@@ -583,7 +640,8 @@ public class SyntheticDataGenerator implements CommandLineRunner {
         if (samplingRandom.nextDouble() >= 0.40) {
             return role.getName();
         }
-        List<String> variants = TITLE_VARIANTS.get(role.getLevel());
+        Map<Integer, List<String>> familyMap = FAMILY_TITLE_VARIANTS.get(role.getFamily());
+        List<String> variants = familyMap != null ? familyMap.get(role.getLevel()) : null;
         if (variants == null || variants.isEmpty()) {
             return role.getName();
         }

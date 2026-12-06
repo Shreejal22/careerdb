@@ -1,9 +1,11 @@
+import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiClient } from './api/client';
 import { HeadcountChart } from './components/HeadcountChart';
 import { HiresExitsChart } from './components/HiresExitsChart';
 import { AlumniFlowChart } from './components/AlumniFlowChart';
 import { TenureCard } from './components/TenureCard';
+import { PromotionChart } from './components/PromotionChart';
 import { useParams } from 'react-router-dom';
 
 interface CompanySummary {
@@ -13,8 +15,11 @@ interface CompanySummary {
     synthetic: boolean;
 }
 
+type DashboardTab = 'all' | 'overview' | 'hiring' | 'alumni' | 'tenure' | 'promotion';
+
 export function CompanyDashboard() {
     const { id: companyId } = useParams<{ id: string }>();
+    const [activeTab, setActiveTab] = useState<DashboardTab>('all');
 
     const { data: company, isLoading: loadingCompany, isError: errorCompany } = useQuery<CompanySummary>({
         queryKey: ['company', companyId],
@@ -63,9 +68,20 @@ export function CompanyDashboard() {
         );
     }
 
+    const tabs: { key: DashboardTab; label: string }[] = [
+        { key: 'all', label: 'All Sections' },
+        { key: 'overview', label: 'Headcount' },
+        { key: 'hiring', label: 'Hiring vs Exits' },
+        { key: 'alumni', label: 'Alumni Flow' },
+        { key: 'tenure', label: 'Tenure & Boomerang' },
+        { key: 'promotion', label: 'Promotion Speed' },
+    ];
+
+    const show = (tab: DashboardTab) => activeTab === 'all' || activeTab === tab;
+
     return (
         <div className="space-y-6">
-            <div className="bg-white p-4 rounded-lg shadow flex flex-wrap items-center justify-between gap-2">
+            <div className="bg-white p-4 rounded-lg shadow flex flex-wrap items-center justify-between gap-4">
                 {loadingCompany ? (
                     <div className="text-gray-500">Loading company...</div>
                 ) : (
@@ -76,53 +92,82 @@ export function CompanyDashboard() {
                         )}
                     </div>
                 )}
+
+                <div className="flex flex-wrap gap-1">
+                    {tabs.map((tab) => (
+                        <button
+                            key={tab.key}
+                            type="button"
+                            onClick={() => setActiveTab(tab.key)}
+                            className={`px-3 py-1.5 rounded text-sm font-medium transition ${
+                                activeTab === tab.key
+                                    ? 'bg-indigo-600 text-white'
+                                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                            }`}
+                        >
+                            {tab.label}
+                        </button>
+                    ))}
+                </div>
             </div>
 
-            <div className="mb-6">
-                {loadingTenure ? (
-                    <div className="bg-white p-4 rounded-lg shadow text-gray-500">Loading tenure metrics...</div>
-                ) : errorTenure ? (
-                    <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-lg">
-                        Failed to load tenure and boomerang metrics.
-                    </div>
-                ) : (
-                    <TenureCard data={tenure} />
-                )}
-            </div>
+            {show('tenure') && (
+                <div>
+                    {loadingTenure ? (
+                        <div className="bg-white p-4 rounded-lg shadow text-gray-500">Loading tenure metrics...</div>
+                    ) : errorTenure ? (
+                        <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-lg">
+                            Failed to load tenure and boomerang metrics.
+                        </div>
+                    ) : (
+                        <TenureCard data={tenure} />
+                    )}
+                </div>
+            )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-                {loadingHeadcount ? (
-                    <div className="bg-white p-4 rounded-lg shadow text-gray-500">Loading headcount...</div>
-                ) : errorHeadcount ? (
-                    <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-lg">
-                        Failed to load headcount series.
-                    </div>
-                ) : (
-                    <HeadcountChart data={headcount || []} />
-                )}
+            {(show('overview') || show('hiring')) && (
+                <div className={`grid grid-cols-1 ${activeTab === 'all' ? 'md:grid-cols-2' : ''} gap-6`}>
+                    {show('overview') && (
+                        loadingHeadcount ? (
+                            <div className="bg-white p-4 rounded-lg shadow text-gray-500">Loading headcount...</div>
+                        ) : errorHeadcount ? (
+                            <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-lg">
+                                Failed to load headcount series.
+                            </div>
+                        ) : (
+                            <HeadcountChart data={headcount || []} />
+                        )
+                    )}
 
-                {loadingHiresExits ? (
-                    <div className="bg-white p-4 rounded-lg shadow text-gray-500">Loading hires &amp; exits...</div>
-                ) : errorHiresExits ? (
-                    <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-lg">
-                        Failed to load hires vs exits series.
-                    </div>
-                ) : (
-                    <HiresExitsChart data={hiresExits || []} />
-                )}
-            </div>
+                    {show('hiring') && (
+                        loadingHiresExits ? (
+                            <div className="bg-white p-4 rounded-lg shadow text-gray-500">Loading hires &amp; exits...</div>
+                        ) : errorHiresExits ? (
+                            <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-lg">
+                                Failed to load hires vs exits series.
+                            </div>
+                        ) : (
+                            <HiresExitsChart data={hiresExits || []} />
+                        )
+                    )}
+                </div>
+            )}
 
-            <div className="mb-6">
-                {loadingAlumniFlow ? (
-                    <div className="bg-white p-4 rounded-lg shadow text-gray-500">Loading alumni flow...</div>
-                ) : errorAlumniFlow ? (
-                    <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-lg">
-                        Failed to load alumni flow.
-                    </div>
-                ) : (
-                    <AlumniFlowChart data={alumniFlow || []} companyName={company?.canonicalName} />
-                )}
-            </div>
+            {show('promotion') && <PromotionChart companyId={companyId} />}
+
+            {show('alumni') && (
+                <div>
+                    {loadingAlumniFlow ? (
+                        <div className="bg-white p-4 rounded-lg shadow text-gray-500">Loading alumni flow...</div>
+                    ) : errorAlumniFlow ? (
+                        <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-lg">
+                            Failed to load alumni flow.
+                        </div>
+                    ) : (
+                        <AlumniFlowChart data={alumniFlow || []} companyName={company?.canonicalName} />
+                    )}
+                </div>
+            )}
         </div>
     );
 }
