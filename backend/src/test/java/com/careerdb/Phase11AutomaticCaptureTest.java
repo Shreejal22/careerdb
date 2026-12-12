@@ -48,6 +48,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -388,6 +389,17 @@ class Phase11AutomaticCaptureTest {
         Integer appsAfter = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM job_application WHERE user_id = ?::uuid", Integer.class, userId);
         assertThat(appsAfter).isEqualTo(2);
+
+        // Punctuation-only variant of an existing title is the same application
+        mockMvc.perform(post("/api/applications/ingest")
+                        .header("Authorization", "Bearer " + extToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(ingestBody.replace("Python Development Intern", "Data-Engineering Intern")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("DUPLICATE"));
+        Integer appsFinal = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM job_application WHERE user_id = ?::uuid", Integer.class, userId);
+        assertThat(appsFinal).isEqualTo(2);
     }
 
     private String createApplication(String token, String company, String role, String sourceId, LocalDate date) throws Exception {

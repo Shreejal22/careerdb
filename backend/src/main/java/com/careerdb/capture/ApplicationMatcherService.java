@@ -254,13 +254,20 @@ public class ApplicationMatcherService {
 
     /** Stricter than {@link #roleMatches}: "Backend Engineer" and "Frontend Engineer" are different applications. */
     private static boolean isSameIngestedRole(String appRoleRaw, String roleTitle) {
-        String normRole = roleTitle == null ? "" : roleTitle.trim().toLowerCase(Locale.ROOT);
-        String appRole = appRoleRaw == null ? "" : appRoleRaw.trim().toLowerCase(Locale.ROOT);
+        String normRole = normalizeTitle(roleTitle);
+        String appRole = normalizeTitle(appRoleRaw);
         if (PLACEHOLDER_ROLE.equals(appRole)) {
             return true;
         }
         return !normRole.isBlank() && !appRole.isBlank()
                 && (appRole.contains(normRole) || normRole.contains(appRole));
+    }
+
+    private static String normalizeTitle(String title) {
+        if (title == null) {
+            return "";
+        }
+        return title.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
     }
 
     private static boolean sharesSignificantWord(String a, String b) {
