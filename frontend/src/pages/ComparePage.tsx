@@ -59,53 +59,53 @@ export function ComparePage() {
       snap.tenureAndBoomerang.kaplan_meier_median_days != null
         ? `${Math.round(snap.tenureAndBoomerang.kaplan_meier_median_days / 30)} months`
         : snap.tenureAndBoomerang.tenure_suppressed
-          ? 'Suppressed (k < 5)'
+          ? 'Not enough data'
           : 'Not reached';
     const boomerang =
       snap.tenureAndBoomerang.boomerang_rate != null
         ? `${Number(snap.tenureAndBoomerang.boomerang_rate).toFixed(1)}%`
-        : 'Suppressed (k < 5)';
+        : 'Not enough data';
 
     return (
-      <div className="bg-white p-5 rounded-lg shadow space-y-4">
+      <div className="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
         <div>
-          <h3 className="text-xl font-bold text-gray-900">{snap.canonicalName}</h3>
-          <p className="text-sm text-gray-500">{snap.industry}</p>
+          <h3 className="text-xl font-bold text-slate-900">{snap.canonicalName}</h3>
+          <p className="text-sm text-slate-500">{snap.industry}</p>
         </div>
         <div className="grid grid-cols-2 gap-3 text-sm">
-          <div className="bg-gray-50 p-3 rounded">
-            <p className="text-xs text-gray-500">Latest Headcount</p>
+          <div className="bg-slate-50 p-3 rounded">
+            <p className="text-xs text-slate-500">Latest Headcount</p>
             <p className="font-bold text-lg">
-              {snap.headcountSuppressed || snap.latestHeadcount == null ? 'Suppressed' : snap.latestHeadcount}
+              {snap.headcountSuppressed || snap.latestHeadcount == null ? 'Not enough data' : snap.latestHeadcount}
             </p>
           </div>
-          <div className="bg-gray-50 p-3 rounded">
-            <p className="text-xs text-gray-500">KM Median Tenure</p>
+          <div className="bg-slate-50 p-3 rounded">
+            <p className="text-xs text-slate-500">Typical Time at Company</p>
             <p className="font-bold text-lg">{kmMonths}</p>
           </div>
-          <div className="bg-gray-50 p-3 rounded">
-            <p className="text-xs text-gray-500">Boomerang Rate</p>
+          <div className="bg-slate-50 p-3 rounded">
+            <p className="text-xs text-slate-500">Came Back After Leaving</p>
             <p className="font-bold text-lg">{boomerang}</p>
           </div>
-          <div className="bg-gray-50 p-3 rounded">
-            <p className="text-xs text-gray-500">L1 → L3 Promotion Median</p>
+          <div className="bg-slate-50 p-3 rounded">
+            <p className="text-xs text-slate-500">Typical Time to Promotion</p>
             <p className="font-bold text-lg">
               {snap.promotionBenchmark.suppressed
-                ? 'Suppressed'
+                ? 'Not enough data'
                 : `${snap.promotionBenchmark.medianMonths} mo`}
             </p>
           </div>
         </div>
         <div>
-          <p className="text-xs font-semibold text-gray-600 mb-1">Top Alumni Destinations</p>
+          <p className="text-xs font-semibold text-slate-600 mb-1">Where People Go Next</p>
           {snap.topAlumni.length === 0 ? (
-            <p className="text-xs text-gray-400">No destinations meeting k = 5.</p>
+            <p className="text-xs text-slate-400">Not enough data yet.</p>
           ) : (
             <ul className="text-sm space-y-1">
               {snap.topAlumni.map((a) => (
                 <li key={a.destination_name} className="flex justify-between">
                   <span>{a.destination_name}</span>
-                  <span className="text-gray-500">{a.transitions}</span>
+                  <span className="text-slate-500">{a.transitions}</span>
                 </li>
               ))}
             </ul>
@@ -117,8 +117,8 @@ export function ComparePage() {
 
   return (
     <div className="space-y-6">
-      <div className="bg-white p-6 rounded-lg shadow space-y-4">
-        <h2 className="text-2xl font-bold text-gray-900">Compare Companies</h2>
+      <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 space-y-4">
+        <h2 className="text-2xl font-bold text-slate-900">Compare Companies</h2>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <select
             value={effectiveA}
@@ -152,7 +152,7 @@ export function ComparePage() {
           Select two different companies to compare side by side.
         </div>
       ) : isLoading ? (
-        <div className="text-gray-500">Loading comparison...</div>
+        <div className="text-slate-500">Loading comparison...</div>
       ) : isError ? (
         <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded">
           Failed to load comparison.

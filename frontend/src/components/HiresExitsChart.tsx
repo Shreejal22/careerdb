@@ -25,7 +25,7 @@ export function HiresExitsChart({ data }: { data: HiresExitsData[] }) {
   };
 
   return (
-      <div className="bg-white p-4 rounded-lg shadow">
+      <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
         <h2 className="text-lg font-semibold mb-4">Hires vs Exits</h2>
         <ResponsiveContainer width="100%" height={300}>
           <LineChart data={data}>
@@ -42,9 +42,9 @@ export function HiresExitsChart({ data }: { data: HiresExitsData[] }) {
                 labelFormatter={formatTooltipLabel}
             />
             <Legend />
-            <Line type="monotone" dataKey="hires" name="Hires" stroke="#82ca9d" strokeWidth={2} dot={false} connectNulls={false} />
+            <Line type="monotone" dataKey="hires" name="Hires" stroke="#10b981" strokeWidth={2} dot={false} connectNulls={false} />
             <Line type="monotone" dataKey="rehires" name="Rehires" stroke="#3b82f6" strokeWidth={2} dot={false} connectNulls={false} />
-            <Line type="monotone" dataKey="exits" name="Exits" stroke="#ff7300" strokeWidth={2} dot={false} connectNulls={false} />
+            <Line type="monotone" dataKey="exits" name="Exits" stroke="#f97316" strokeWidth={2} dot={false} connectNulls={false} />
           </LineChart>
         </ResponsiveContainer>
       </div>

@@ -61,7 +61,7 @@ export function SettingsPage() {
     onError: (err) => {
       if (axios.isAxiosError(err)) {
         const msg = err.response?.data as { message?: string; detail?: string } | undefined;
-        setGmailError(msg?.message || msg?.detail || 'Google OAuth is not configured on the backend.');
+        setGmailError(msg?.message || msg?.detail || 'Gmail connection isn’t set up yet.');
       } else {
         setGmailError('Failed to start Gmail connection.');
       }
@@ -88,7 +88,7 @@ export function SettingsPage() {
     mutationFn: () => apiClient.delete('/integrations/gmail'),
     onSuccess: () => {
       setGmailError(null);
-      setGmailMsg('Gmail disconnected and all derived email signals deleted.');
+      setGmailMsg('Gmail disconnected and all email data deleted.');
       void queryClient.invalidateQueries({ queryKey: ['gmail-status'] });
       void queryClient.invalidateQueries({ queryKey: ['review-queue'] });
     },
@@ -125,11 +125,11 @@ export function SettingsPage() {
 
   return (
     <div className="space-y-6">
-      <div className="bg-white p-5 rounded-lg shadow space-y-4">
+      <div className="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
         <div>
-          <h2 className="text-xl font-bold text-gray-900">Gmail Automatic Status Updates</h2>
-          <p className="text-xs text-gray-500">
-            Connect Gmail (read-only) to detect interview invites, rejections, offers, and receipt confirmations automatically in the background (every 10 minutes or on Sync Now). CareerDB hashes message IDs and never stores email subjects or bodies.
+          <h2 className="text-xl font-bold text-slate-900">Gmail</h2>
+          <p className="text-xs text-slate-500">
+            Connect Gmail so CareerDB can spot application confirmations, interview invites, rejections, and offers, and update your applications for you. It checks every 10 minutes, has read-only access, and never saves your emails.
           </p>
         </div>
 
@@ -146,33 +146,32 @@ export function SettingsPage() {
 
         {gmailStatus?.connected ? (
           <div className="space-y-3">
-            <div className="text-sm text-gray-700 space-y-1">
+            <div className="text-sm text-slate-700 space-y-1">
               <div>
-                Status: <span className="font-semibold text-green-700">Connected</span> (scope:{' '}
-                <code className="text-xs bg-gray-100 px-1 rounded">{gmailStatus.scope}</code>)
+                Status: <span className="font-semibold text-green-700">Connected</span>
               </div>
-              <div className="text-xs text-gray-500">
-                Processed signals: {gmailStatus.signalCount ?? 0}
+              <div className="text-xs text-slate-500">
+                Emails matched: {gmailStatus.signalCount ?? 0}
                 {gmailStatus.lastSyncAt ? ` · Last synced: ${new Date(gmailStatus.lastSyncAt).toLocaleString()}` : ''}
               </div>
             </div>
-            <label className="flex items-center gap-2 text-xs text-gray-700 cursor-pointer">
+            <label className="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
               <input
                 type="checkbox"
                 checked={Boolean(gmailStatus.autoLogApplications)}
                 disabled={updatePrefsMutation.isPending}
                 onChange={(e) => updatePrefsMutation.mutate(e.target.checked)}
               />
-              Auto-log high-confidence confirmation emails directly (skip Review Queue)
+              Log applications from clear confirmation emails automatically (no review needed)
             </label>
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 disabled={syncGmailMutation.isPending}
                 onClick={() => syncGmailMutation.mutate()}
-                className="px-3 py-1.5 rounded bg-indigo-600 text-white text-xs font-medium hover:bg-indigo-700 disabled:opacity-50"
+                className="px-3 py-1.5 rounded bg-brand-600 text-white text-xs font-medium hover:bg-brand-700 disabled:opacity-50"
               >
-                {syncGmailMutation.isPending ? 'Syncing...' : 'Sync Now'}
+                {syncGmailMutation.isPending ? 'Syncing...' : 'Check Now'}
               </button>
               <button
                 type="button"
@@ -180,7 +179,7 @@ export function SettingsPage() {
                 onClick={() => disconnectGmailMutation.mutate()}
                 className="px-3 py-1.5 rounded border border-red-300 text-red-700 text-xs font-medium hover:bg-red-50"
               >
-                Disconnect &amp; Delete All Email Data
+                Disconnect and Delete Email Data
               </button>
             </div>
           </div>
@@ -190,25 +189,25 @@ export function SettingsPage() {
               type="button"
               disabled={connectGmailMutation.isPending}
               onClick={() => connectGmailMutation.mutate()}
-              className="px-4 py-2 rounded bg-indigo-600 text-white text-sm font-medium hover:bg-indigo-700 disabled:opacity-50"
+              className="px-4 py-2 rounded bg-brand-600 text-white text-sm font-medium hover:bg-brand-700 disabled:opacity-50"
             >
               {connectGmailMutation.isPending ? 'Redirecting...' : 'Connect Gmail'}
             </button>
             {gmailStatus && !gmailStatus.oauthConfigured && (
-              <p className="text-xs text-gray-500">
-                Set <code className="bg-gray-100 px-1 rounded">GOOGLE_CLIENT_ID</code> and{' '}
-                <code className="bg-gray-100 px-1 rounded">GOOGLE_CLIENT_SECRET</code> in the backend environment to enable live Google sign-in.
+              <p className="text-xs text-slate-500">
+                Set <code className="bg-slate-100 px-1 rounded">GOOGLE_CLIENT_ID</code> and{' '}
+                <code className="bg-slate-100 px-1 rounded">GOOGLE_CLIENT_SECRET</code> in the backend environment to enable live Google sign-in.
               </p>
             )}
           </div>
         )}
       </div>
 
-      <div className="bg-white p-5 rounded-lg shadow space-y-4">
+      <div className="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
         <div>
-          <h2 className="text-xl font-bold text-gray-900">Browser Extension (Auto-Log While Applying)</h2>
-          <p className="text-xs text-gray-500">
-            Load the extension from <code className="bg-gray-100 px-1 rounded">extension/dist</code> in Brave/Chrome (<code className="bg-gray-100 px-1 rounded">brave://extensions</code> → Developer mode → Load unpacked), paste the token below, turn on <strong>Hands-free Auto-Log</strong>, and click <strong>Enable on All Company Career Sites</strong>. Extension tokens only work for <code className="bg-gray-100 px-1 rounded">/api/applications/ingest</code>.
+          <h2 className="text-xl font-bold text-slate-900">Browser Extension</h2>
+          <p className="text-xs text-slate-500">
+            The extension logs each application for you right after you submit it. Create a connection key below, paste it into the extension, turn on <strong>Hands-free Auto-Log</strong>, and click <strong>Enable on All Company Career Sites</strong>. The key can only add applications.
           </p>
         </div>
 
@@ -217,23 +216,23 @@ export function SettingsPage() {
             type="text"
             value={tokenLabel}
             onChange={(e) => setTokenLabel(e.target.value)}
-            placeholder="Token label (e.g., Brave Laptop)"
+            placeholder="Name this device (e.g., Laptop)"
             className="border rounded px-3 py-1.5 text-sm w-60"
           />
           <button
             type="button"
             disabled={createTokenMutation.isPending}
             onClick={() => createTokenMutation.mutate(tokenLabel)}
-            className="px-3 py-1.5 rounded bg-indigo-600 text-white text-xs font-medium hover:bg-indigo-700"
+            className="px-3 py-1.5 rounded bg-brand-600 text-white text-xs font-medium hover:bg-brand-700"
           >
-            Generate Extension Token
+            Create Connection Key
           </button>
         </div>
 
         {newToken && (
-          <div className="bg-indigo-50 border border-indigo-200 rounded p-3 space-y-1">
-            <div className="text-xs font-semibold text-indigo-900">
-              Copy this token into the CareerDB extension popup now (shown once):
+          <div className="bg-brand-50 border border-brand-200 rounded p-3 space-y-1">
+            <div className="text-xs font-semibold text-brand-900">
+              Copy this key into the CareerDB extension now. It is shown only once:
             </div>
             <div className="font-mono text-xs bg-white border rounded p-2 select-all break-all">
               {newToken}
@@ -244,7 +243,7 @@ export function SettingsPage() {
         {extTokens && extTokens.length > 0 && (
           <table className="w-full text-sm text-left border-collapse">
             <thead>
-              <tr className="border-b text-xs text-gray-500">
+              <tr className="border-b text-xs text-slate-500">
                 <th className="py-2 pr-3">Label</th>
                 <th className="py-2 pr-3">Created</th>
                 <th className="py-2 pr-3">Status</th>
@@ -255,12 +254,12 @@ export function SettingsPage() {
               {extTokens.map((t) => (
                 <tr key={t.id} className="border-b last:border-b-0">
                   <td className="py-2 pr-3 font-medium">{t.label}</td>
-                  <td className="py-2 pr-3 text-xs text-gray-500">
+                  <td className="py-2 pr-3 text-xs text-slate-500">
                     {new Date(t.created_at).toLocaleString()}
                   </td>
                   <td className="py-2 pr-3 text-xs">
                     {t.revoked_at ? (
-                      <span className="text-gray-400">Revoked</span>
+                      <span className="text-slate-400">Revoked</span>
                     ) : (
                       <span className="text-green-700 font-medium">Active</span>
                     )}

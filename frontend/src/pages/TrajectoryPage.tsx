@@ -89,16 +89,15 @@ export function TrajectoryPage() {
 
   return (
     <div className="space-y-6">
-      <div className="bg-white p-6 rounded-lg shadow space-y-4">
-        <h2 className="text-2xl font-bold text-gray-900">My Trajectory Predictor</h2>
-        <p className="text-sm text-gray-600">
-          Markov-chain role transition model with additive smoothing and 3-level backoff
-          (Role + Industry → Role → Level). Explanations are post-checked against model outputs.
+      <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 space-y-4">
+        <h2 className="text-2xl font-bold text-slate-900">Career Paths</h2>
+        <p className="text-sm text-slate-600">
+          Pick your current role to see which roles people most often move into next.
         </p>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1" htmlFor="role-select">
+            <label className="block text-sm font-medium text-slate-700 mb-1" htmlFor="role-select">
               Current Role
             </label>
             <select
@@ -117,7 +116,7 @@ export function TrajectoryPage() {
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1" htmlFor="industry-select">
+            <label className="block text-sm font-medium text-slate-700 mb-1" htmlFor="industry-select">
               Industry (Optional)
             </label>
             <select
@@ -137,35 +136,31 @@ export function TrajectoryPage() {
       </div>
 
       {loadingPrediction ? (
-        <div className="bg-white p-6 rounded-lg shadow text-gray-500">Computing transition probabilities...</div>
+        <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 text-slate-500">Computing transition probabilities...</div>
       ) : errorPrediction ? (
         <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-lg">
           Failed to compute trajectory predictions.
         </div>
       ) : prediction ? (
-        <div className="bg-white p-6 rounded-lg shadow space-y-6">
+        <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 space-y-6">
           <div className="flex flex-wrap justify-between items-center gap-2">
             <div>
               <h3 className="text-lg font-semibold">
                 Likely Next Roles from {prediction.currentRoleName}
               </h3>
-              <p className="text-xs text-gray-500">
-                Sample size N = {prediction.sampleSize} transitions • Backoff level:{' '}
-                <span className="font-mono font-medium">{prediction.backoffLevel}</span>
+              <p className="text-xs text-slate-500">
+                Based on {prediction.sampleSize} career moves
               </p>
             </div>
-            <span className="text-xs px-2 py-1 rounded bg-indigo-50 text-indigo-700 font-medium">
-              Explanation: {prediction.explanationSource}
-            </span>
           </div>
 
-          <div className="bg-gray-50 border rounded p-4 text-sm text-gray-800">
+          <div className="bg-slate-50 border rounded p-4 text-sm text-slate-800">
             {prediction.explanation}
           </div>
 
           {prediction.suppressed || prediction.predictions.length === 0 ? (
-            <div className="text-sm text-gray-500 py-4">
-              Not enough observations (k &lt; 5) for this role.
+            <div className="text-sm text-slate-500 py-4">
+              Not enough data yet for this role.
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
@@ -175,17 +170,17 @@ export function TrajectoryPage() {
                     <div className="flex justify-between text-sm font-medium">
                       <span>
                         {p.roleName}{' '}
-                        <span className="text-xs text-gray-400">({p.family}, L{p.level})</span>
+                        <span className="text-xs text-slate-400">({p.family}, level {p.level})</span>
                       </span>
                       <span>{p.probabilityPercent}%</span>
                     </div>
-                    <div className="w-full bg-gray-200 h-2 rounded mt-2 overflow-hidden">
+                    <div className="w-full bg-slate-200 h-2 rounded mt-2 overflow-hidden">
                       <div
-                        className="bg-indigo-600 h-2 rounded"
+                        className="bg-brand-600 h-2 rounded"
                         style={{ width: `${Math.min(100, p.probabilityPercent)}%` }}
                       />
                     </div>
-                    <p className="text-xs text-gray-500 mt-1">{p.transitionCount} observed transitions</p>
+                    <p className="text-xs text-slate-500 mt-1">{p.transitionCount} people made this move</p>
                   </div>
                 ))}
               </div>
@@ -195,8 +190,8 @@ export function TrajectoryPage() {
                   <CartesianGrid strokeDasharray="3 3" />
                   <XAxis type="number" domain={[0, 100]} unit="%" />
                   <YAxis type="category" dataKey="roleName" width={140} tick={{ fontSize: 12 }} />
-                  <Tooltip formatter={(val: number | string | readonly (number | string)[] | undefined) => [`${val}%`, 'Probability']} />
-                  <Bar dataKey="probabilityPercent" fill="#6366f1" radius={[0, 4, 4, 0]} />
+                  <Tooltip formatter={(val: number | string | readonly (number | string)[] | undefined) => [`${val}%`, 'Chance']} />
+                  <Bar dataKey="probabilityPercent" fill="#0d9488" radius={[0, 4, 4, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -205,32 +200,13 @@ export function TrajectoryPage() {
       ) : null}
 
       {evaluation && evaluation.testTransitions > 0 && (
-        <div className="bg-white p-6 rounded-lg shadow space-y-2">
-          <h3 className="text-base font-semibold text-gray-900">
-            Time-Split Model Evaluation (Split: {evaluation.splitDate})
-          </h3>
-          <p className="text-xs text-gray-500">
-            Train transitions: {evaluation.trainTransitions} • Test transitions: {evaluation.testTransitions} •
-            Baseline (always predict {evaluation.baselineRoleName})
+        <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 space-y-2">
+          <h3 className="text-base font-semibold text-slate-900">How accurate is this?</h3>
+          <p className="text-sm text-slate-600">
+            When we tested on past career moves, the role people actually moved into was our top pick{' '}
+            <strong>{(evaluation.top1Accuracy * 100).toFixed(0)}%</strong> of the time and in our top 3{' '}
+            <strong>{(evaluation.top3Accuracy * 100).toFixed(0)}%</strong> of the time.
           </p>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-2">
-            <div className="bg-gray-50 p-3 rounded">
-              <p className="text-xs text-gray-500">Model Top-1 Accuracy</p>
-              <p className="text-lg font-bold">{(evaluation.top1Accuracy * 100).toFixed(1)}%</p>
-            </div>
-            <div className="bg-gray-50 p-3 rounded">
-              <p className="text-xs text-gray-500">Baseline Top-1</p>
-              <p className="text-lg font-bold">{(evaluation.baselineTop1Accuracy * 100).toFixed(1)}%</p>
-            </div>
-            <div className="bg-gray-50 p-3 rounded">
-              <p className="text-xs text-gray-500">Model Top-3 Accuracy</p>
-              <p className="text-lg font-bold">{(evaluation.top3Accuracy * 100).toFixed(1)}%</p>
-            </div>
-            <div className="bg-gray-50 p-3 rounded">
-              <p className="text-xs text-gray-500">Baseline Top-3</p>
-              <p className="text-lg font-bold">{(evaluation.baselineTop3Accuracy * 100).toFixed(1)}%</p>
-            </div>
-          </div>
         </div>
       )}
     </div>

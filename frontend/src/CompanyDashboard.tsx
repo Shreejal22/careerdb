@@ -53,7 +53,7 @@ export function CompanyDashboard() {
 
     if (!companyId) {
         return (
-            <div className="text-center py-20 text-gray-500">
+            <div className="text-center py-20 text-slate-500">
                 <h2 className="text-2xl font-bold mb-2">No company selected</h2>
                 <p>Please use the search bar above to select a company.</p>
             </div>
@@ -72,8 +72,8 @@ export function CompanyDashboard() {
         { key: 'all', label: 'All Sections' },
         { key: 'overview', label: 'Headcount' },
         { key: 'hiring', label: 'Hiring vs Exits' },
-        { key: 'alumni', label: 'Alumni Flow' },
-        { key: 'tenure', label: 'Tenure & Boomerang' },
+        { key: 'alumni', label: 'Where People Go' },
+        { key: 'tenure', label: 'How Long People Stay' },
         { key: 'promotion', label: 'Promotion Speed' },
     ];
 
@@ -81,14 +81,14 @@ export function CompanyDashboard() {
 
     return (
         <div className="space-y-6">
-            <div className="bg-white p-4 rounded-lg shadow flex flex-wrap items-center justify-between gap-4">
+            <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-200 flex flex-wrap items-center justify-between gap-4">
                 {loadingCompany ? (
-                    <div className="text-gray-500">Loading company...</div>
+                    <div className="text-slate-500">Loading company...</div>
                 ) : (
                     <div>
-                        <h2 className="text-2xl font-bold text-gray-900">{company?.canonicalName}</h2>
+                        <h2 className="text-2xl font-bold text-slate-900">{company?.canonicalName}</h2>
                         {company?.industry && (
-                            <p className="text-sm text-gray-500">Industry: {company.industry}</p>
+                            <p className="text-sm text-slate-500">Industry: {company.industry}</p>
                         )}
                     </div>
                 )}
@@ -101,8 +101,8 @@ export function CompanyDashboard() {
                             onClick={() => setActiveTab(tab.key)}
                             className={`px-3 py-1.5 rounded text-sm font-medium transition ${
                                 activeTab === tab.key
-                                    ? 'bg-indigo-600 text-white'
-                                    : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                                    ? 'bg-brand-600 text-white'
+                                    : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
                             }`}
                         >
                             {tab.label}
@@ -114,10 +114,10 @@ export function CompanyDashboard() {
             {show('tenure') && (
                 <div>
                     {loadingTenure ? (
-                        <div className="bg-white p-4 rounded-lg shadow text-gray-500">Loading tenure metrics...</div>
+                        <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-200 text-slate-500">Loading tenure metrics...</div>
                     ) : errorTenure ? (
                         <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-lg">
-                            Failed to load tenure and boomerang metrics.
+                            Could not load this section.
                         </div>
                     ) : (
                         <TenureCard data={tenure} />
@@ -129,7 +129,7 @@ export function CompanyDashboard() {
                 <div className={`grid grid-cols-1 ${activeTab === 'all' ? 'md:grid-cols-2' : ''} gap-6`}>
                     {show('overview') && (
                         loadingHeadcount ? (
-                            <div className="bg-white p-4 rounded-lg shadow text-gray-500">Loading headcount...</div>
+                            <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-200 text-slate-500">Loading headcount...</div>
                         ) : errorHeadcount ? (
                             <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-lg">
                                 Failed to load headcount series.
@@ -141,7 +141,7 @@ export function CompanyDashboard() {
 
                     {show('hiring') && (
                         loadingHiresExits ? (
-                            <div className="bg-white p-4 rounded-lg shadow text-gray-500">Loading hires &amp; exits...</div>
+                            <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-200 text-slate-500">Loading hires &amp; exits...</div>
                         ) : errorHiresExits ? (
                             <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-lg">
                                 Failed to load hires vs exits series.
@@ -158,7 +158,7 @@ export function CompanyDashboard() {
             {show('alumni') && (
                 <div>
                     {loadingAlumniFlow ? (
-                        <div className="bg-white p-4 rounded-lg shadow text-gray-500">Loading alumni flow...</div>
+                        <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-200 text-slate-500">Loading alumni flow...</div>
                     ) : errorAlumniFlow ? (
                         <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-lg">
                             Failed to load alumni flow.

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiClient, getStoredToken } from '../api/client';
+import { sourceKindLabel, statusLabel } from '../labels';
 
 interface ReviewPayload {
   signalType?: string;
@@ -69,19 +70,19 @@ export function ReviewListPage() {
 
   return (
     <div className="space-y-6">
-      <div className="bg-white p-5 rounded-lg shadow space-y-2">
-        <h2 className="text-xl font-bold text-gray-900">Captured Updates Waiting for Review</h2>
-        <p className="text-xs text-gray-500">
-          When CareerDB detects a hiring email or extension capture that is uncertain or does not match an existing application cleanly, it waits here until you confirm or dismiss it. Raw email bodies are never stored.
+      <div className="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-2">
+        <h2 className="text-xl font-bold text-slate-900">Needs Your Review</h2>
+        <p className="text-xs text-slate-500">
+          When CareerDB isn’t sure about an application or email update, it waits here. Fix the company or role if needed, then confirm or dismiss.
         </p>
       </div>
 
-      <div className="bg-white p-5 rounded-lg shadow space-y-4">
+      <div className="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
         {isLoading ? (
-          <div className="text-sm text-gray-500">Loading review queue...</div>
+          <div className="text-sm text-slate-500">Loading...</div>
         ) : !items || items.length === 0 ? (
-          <div className="text-sm text-gray-500 py-4">
-            No pending items right now. Connect Gmail or use the browser extension in Settings to capture updates automatically.
+          <div className="text-sm text-slate-500 py-4">
+            Nothing to review. You’re all caught up.
           </div>
         ) : (
           <div className="space-y-4">
@@ -94,24 +95,24 @@ export function ReviewListPage() {
                 <div key={item.id} className="border rounded-lg p-4 space-y-3">
                   <div className="flex flex-wrap justify-between items-center gap-2">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-semibold px-2 py-0.5 rounded bg-indigo-50 text-indigo-700">
-                        {item.sourceKind}
+                      <span className="text-xs font-semibold px-2 py-0.5 rounded bg-brand-50 text-brand-700">
+                        {sourceKindLabel(item.sourceKind)}
                       </span>
-                      <span className="text-xs font-medium text-gray-700">
-                        Detected status: <strong>{p.targetStatus ?? 'APPLIED'}</strong>
+                      <span className="text-xs font-medium text-slate-700">
+                        Status: <strong>{statusLabel(p.targetStatus ?? 'APPLIED')}</strong>
                       </span>
                       {p.senderDomain && (
-                        <span className="text-xs text-gray-500">from {p.senderDomain}</span>
+                        <span className="text-xs text-slate-500">from {p.senderDomain}</span>
                       )}
                     </div>
-                    <span className="text-xs text-gray-400">
+                    <span className="text-xs text-slate-400">
                       {p.receivedDate || new Date(item.createdAt).toLocaleDateString()}
                     </span>
                   </div>
 
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-medium text-gray-600 mb-1">
+                      <label className="block text-xs font-medium text-slate-600 mb-1">
                         Company Name
                       </label>
                       <input
@@ -125,7 +126,7 @@ export function ReviewListPage() {
                       />
                     </div>
                     <div>
-                      <label className="block text-xs font-medium text-gray-600 mb-1">
+                      <label className="block text-xs font-medium text-slate-600 mb-1">
                         Role Title
                       </label>
                       <input
@@ -147,7 +148,7 @@ export function ReviewListPage() {
                       onClick={() =>
                         resolveMutation.mutate({ id: item.id, outcome: 'REJECTED' })
                       }
-                      className="px-3 py-1.5 rounded border text-xs text-gray-600 hover:bg-gray-50"
+                      className="px-3 py-1.5 rounded border text-xs text-slate-600 hover:bg-slate-50"
                     >
                       Dismiss
                     </button>
@@ -162,9 +163,9 @@ export function ReviewListPage() {
                           roleName: roleVal.trim(),
                         })
                       }
-                      className="px-3 py-1.5 rounded bg-indigo-600 text-white text-xs font-medium hover:bg-indigo-700 disabled:opacity-50"
+                      className="px-3 py-1.5 rounded bg-brand-600 text-white text-xs font-medium hover:bg-brand-700 disabled:opacity-50"
                     >
-                      Confirm &amp; Apply
+                      Confirm
                     </button>
                   </div>
                 </div>

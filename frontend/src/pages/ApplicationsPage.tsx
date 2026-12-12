@@ -15,6 +15,7 @@ import {
 import type { ReactNode } from 'react';
 import axios from 'axios';
 import { apiClient, getStoredToken } from '../api/client';
+import { humanize, statusLabel } from '../labels';
 
 interface JobSource {
   id: string;
@@ -297,8 +298,8 @@ export function ApplicationsPage() {
     <div className="space-y-6">
       {/* Unresolved Click Prompts */}
       {clickPrompts && clickPrompts.length > 0 && (
-        <div className="bg-indigo-50 border border-indigo-200 rounded-lg p-4 space-y-2">
-          <h3 className="text-sm font-semibold text-indigo-900">
+        <div className="bg-brand-50 border border-brand-200 rounded-lg p-4 space-y-2">
+          <h3 className="text-sm font-semibold text-brand-900">
             Did you apply after visiting these sites?
           </h3>
           <div className="space-y-2">
@@ -317,7 +318,7 @@ export function ApplicationsPage() {
                       setSourceId(cp.source_id);
                       setPendingClickId(cp.id);
                     }}
-                    className="px-2.5 py-1 rounded bg-indigo-600 text-white text-xs font-medium"
+                    className="px-2.5 py-1 rounded bg-brand-600 text-white text-xs font-medium"
                   >
                     Yes, log it
                   </button>
@@ -326,7 +327,7 @@ export function ApplicationsPage() {
                     onClick={() =>
                       resolveClickMutation.mutate({ clickId: cp.id, outcome: 'NOT_APPLIED' })
                     }
-                    className="px-2.5 py-1 rounded bg-gray-100 text-gray-700 text-xs"
+                    className="px-2.5 py-1 rounded bg-slate-100 text-slate-700 text-xs"
                   >
                     Did not apply
                   </button>
@@ -335,7 +336,7 @@ export function ApplicationsPage() {
                     onClick={() =>
                       resolveClickMutation.mutate({ clickId: cp.id, outcome: 'DISMISSED' })
                     }
-                    className="px-2.5 py-1 rounded text-gray-500 text-xs hover:bg-gray-100"
+                    className="px-2.5 py-1 rounded text-slate-500 text-xs hover:bg-slate-100"
                   >
                     Dismiss
                   </button>
@@ -347,21 +348,21 @@ export function ApplicationsPage() {
       )}
 
       {/* Job-Site Directory (Links Only) */}
-      <div className="bg-white p-5 rounded-lg shadow space-y-3">
+      <div className="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3">
         <div>
-          <h2 className="text-xl font-bold text-gray-900">Find &amp; Apply on External Job Sites</h2>
-          <p className="text-xs text-gray-500">
+          <h2 className="text-xl font-bold text-slate-900">Find &amp; Apply on External Job Sites</h2>
+          <p className="text-xs text-slate-500">
             Open an external job board to apply (CareerDB hosts no job postings). Clicking only notes that you visited the site — it never logs an application unless you confirm it below.
           </p>
         </div>
         {sourcesError ? (
           <div className="bg-amber-50 border border-amber-200 text-amber-800 p-3 rounded text-xs">
-            Could not load job sites. Make sure the backend server on port 8080 is running.
+            Could not load job sites. Please try again in a moment.
           </div>
         ) : loadingSources ? (
-          <div className="text-xs text-gray-500">Loading job boards...</div>
+          <div className="text-xs text-slate-500">Loading job boards...</div>
         ) : externalBoards.length === 0 ? (
-          <div className="text-xs text-gray-500">No external job boards configured.</div>
+          <div className="text-xs text-slate-500">No external job boards configured.</div>
         ) : (
           <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
             {externalBoards.map((src) => (
@@ -369,11 +370,11 @@ export function ApplicationsPage() {
                 key={src.id}
                 type="button"
                 onClick={() => void handleOpenSource(src)}
-                className="border rounded-lg p-3 text-left hover:border-indigo-400 hover:bg-indigo-50/40 transition"
+                className="border rounded-lg p-3 text-left hover:border-brand-400 hover:bg-brand-50/40 transition"
               >
-                <div className="font-semibold text-gray-900 text-sm">{src.name}</div>
-                <div className="text-xs text-gray-500">{src.category}</div>
-                <div className="text-xs text-indigo-600 mt-1">Open site →</div>
+                <div className="font-semibold text-slate-900 text-sm">{src.name}</div>
+                <div className="text-xs text-slate-500">{humanize(src.category)}</div>
+                <div className="text-xs text-brand-600 mt-1">Open site →</div>
               </button>
             ))}
           </div>
@@ -381,13 +382,13 @@ export function ApplicationsPage() {
       </div>
 
       {/* Quick Log Application Form */}
-      <div className="bg-white p-5 rounded-lg shadow space-y-4">
+      <div className="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
         <div className="flex flex-wrap justify-between items-start gap-3">
           <div>
-            <h3 className="text-lg font-semibold text-gray-900">
-              Log Application {pendingClickId ? '(resolving click prompt)' : ''}
+            <h3 className="text-lg font-semibold text-slate-900">
+              Log Application
             </h3>
-            <p className="text-xs text-gray-500">
+            <p className="text-xs text-slate-500">
               Type any company and role you applied to. Save resume labels on the right to compare which resume gets more replies.
             </p>
           </div>
@@ -403,7 +404,7 @@ export function ApplicationsPage() {
               type="button"
               disabled={!newResumeLabel.trim() || createResumeMutation.isPending}
               onClick={() => createResumeMutation.mutate(newResumeLabel.trim())}
-              className="bg-gray-100 hover:bg-gray-200 text-gray-800 px-2.5 py-1 rounded text-xs font-medium disabled:opacity-50"
+              className="bg-slate-100 hover:bg-slate-200 text-slate-800 px-2.5 py-1 rounded text-xs font-medium disabled:opacity-50"
             >
               + Add Resume
             </button>
@@ -424,7 +425,7 @@ export function ApplicationsPage() {
           className="grid grid-cols-1 md:grid-cols-3 gap-3"
         >
           <div>
-            <label className="block text-xs font-medium text-gray-600 mb-1">Company Name</label>
+            <label className="block text-xs font-medium text-slate-600 mb-1">Company Name</label>
             <input
               type="text"
               list="company-suggestions"
@@ -442,7 +443,7 @@ export function ApplicationsPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-gray-600 mb-1">Role Title</label>
+            <label className="block text-xs font-medium text-slate-600 mb-1">Role Title</label>
             <input
               type="text"
               list="role-suggestions"
@@ -460,7 +461,7 @@ export function ApplicationsPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-gray-600 mb-1">
+            <label className="block text-xs font-medium text-slate-600 mb-1">
               Where Did You Apply?
             </label>
             <select
@@ -477,7 +478,7 @@ export function ApplicationsPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-gray-600 mb-1">
+            <label className="block text-xs font-medium text-slate-600 mb-1">
               Company Type
             </label>
             <select
@@ -487,14 +488,14 @@ export function ApplicationsPage() {
             >
               {CATEGORY_OPTIONS.map((cat) => (
                 <option key={cat} value={cat}>
-                  {cat}
+                  {humanize(cat)}
                 </option>
               ))}
             </select>
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-gray-600 mb-1">
+            <label className="block text-xs font-medium text-slate-600 mb-1">
               Resume Version Used (optional)
             </label>
             <select
@@ -512,7 +513,7 @@ export function ApplicationsPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-gray-600 mb-1">Applied Date</label>
+            <label className="block text-xs font-medium text-slate-600 mb-1">Applied Date</label>
             <input
               type="date"
               value={appliedDate}
@@ -523,7 +524,7 @@ export function ApplicationsPage() {
           </div>
 
           <div className="md:col-span-2">
-            <label className="block text-xs font-medium text-gray-600 mb-1">Notes</label>
+            <label className="block text-xs font-medium text-slate-600 mb-1">Notes</label>
             <input
               type="text"
               value={notes}
@@ -534,7 +535,7 @@ export function ApplicationsPage() {
           </div>
 
           <div className="flex items-end justify-between gap-2">
-            <label className="flex items-center gap-2 text-xs text-gray-600">
+            <label className="flex items-center gap-2 text-xs text-slate-600">
               <input
                 type="checkbox"
                 checked={shareOptIn}
@@ -550,7 +551,7 @@ export function ApplicationsPage() {
                 !roleName.trim() ||
                 !activeSource
               }
-              className="bg-indigo-600 text-white px-4 py-2 rounded text-sm font-medium disabled:opacity-50"
+              className="bg-brand-600 text-white px-4 py-2 rounded text-sm font-medium disabled:opacity-50"
             >
               {createAppMutation.isPending ? 'Saving...' : 'Log Application'}
             </button>
@@ -559,16 +560,16 @@ export function ApplicationsPage() {
       </div>
 
       {/* Applications Table */}
-      <div className="bg-white p-5 rounded-lg shadow space-y-3 overflow-x-auto">
-        <h3 className="text-lg font-semibold text-gray-900">My Applications</h3>
+      <div className="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3 overflow-x-auto">
+        <h3 className="text-lg font-semibold text-slate-900">My Applications</h3>
         {loadingApps ? (
-          <div className="text-sm text-gray-500">Loading applications...</div>
+          <div className="text-sm text-slate-500">Loading applications...</div>
         ) : !applications || applications.length === 0 ? (
-          <div className="text-sm text-gray-500 py-4">No applications logged yet.</div>
+          <div className="text-sm text-slate-500 py-4">No applications logged yet.</div>
         ) : (
           <table className="w-full text-sm text-left border-collapse">
             <thead>
-              <tr className="border-b text-xs text-gray-500">
+              <tr className="border-b text-xs text-slate-500">
                 <th className="py-2 pr-3">Date</th>
                 <th className="py-2 pr-3">Company</th>
                 <th className="py-2 pr-3">Role</th>
@@ -586,8 +587,8 @@ export function ApplicationsPage() {
                   <td className="py-2 pr-3 font-medium">{app.company_name}</td>
                   <td className="py-2 pr-3">{app.role_name}</td>
                   <td className="py-2 pr-3">{app.source_name}</td>
-                  <td className="py-2 pr-3 text-xs text-gray-600">{app.company_category}</td>
-                  <td className="py-2 pr-3 text-xs text-gray-600">{app.resume_version ?? '—'}</td>
+                  <td className="py-2 pr-3 text-xs text-slate-600">{humanize(app.company_category)}</td>
+                  <td className="py-2 pr-3 text-xs text-slate-600">{app.resume_version ?? '—'}</td>
                   <td className="py-2 pr-3">
                     <select
                       value={app.status}
@@ -598,7 +599,7 @@ export function ApplicationsPage() {
                     >
                       {STATUS_OPTIONS.map((st) => (
                         <option key={st} value={st}>
-                          {st}
+                          {statusLabel(st)}
                         </option>
                       ))}
                     </select>
@@ -620,14 +621,14 @@ export function ApplicationsPage() {
       </div>
 
       {/* Response Metrics */}
-      <div className="bg-white p-5 rounded-lg shadow space-y-4">
+      <div className="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
         <div className="flex flex-wrap justify-between items-center gap-3">
           <div>
-            <h3 className="text-lg font-semibold text-gray-900">
+            <h3 className="text-lg font-semibold text-slate-900">
               Your Reply &amp; Interview Rates
             </h3>
-            <p className="text-xs text-gray-500">
-              Measured on applications at least 30 days old. Automatic &ldquo;application received&rdquo; emails (ACKNOWLEDGED) are not counted as replies.
+            <p className="text-xs text-slate-500">
+              Measured on applications at least 30 days old. Automatic &ldquo;application received&rdquo; emails are not counted as replies.
             </p>
           </div>
           <div className="flex gap-1">
@@ -637,7 +638,7 @@ export function ApplicationsPage() {
                 type="button"
                 onClick={() => setGroupBy(g)}
                 className={`px-3 py-1 rounded text-xs font-medium capitalize ${
-                  groupBy === g ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-700'
+                  groupBy === g ? 'bg-brand-600 text-white' : 'bg-slate-100 text-slate-700'
                 }`}
               >
                 By {g}
@@ -647,16 +648,16 @@ export function ApplicationsPage() {
         </div>
 
         {!groupedMetrics || groupedMetrics.length === 0 ? (
-          <div className="text-sm text-gray-500">Log applications to see your reply rates.</div>
+          <div className="text-sm text-slate-500">Log applications to see your reply rates.</div>
         ) : (
           <table className="w-full text-sm text-left border-collapse">
             <thead>
-              <tr className="border-b text-xs text-gray-500">
+              <tr className="border-b text-xs text-slate-500">
                 <th className="py-2 pr-3">Group</th>
                 <th className="py-2 pr-3">Total Logged</th>
                 <th className="py-2 pr-3">30+ Days Old</th>
                 <th className="py-2 pr-3">Replies</th>
-                <th className="py-2 pr-3">Reply Rate (Expected Range)</th>
+                <th className="py-2 pr-3">Reply Rate</th>
               </tr>
             </thead>
             <tbody>
@@ -668,16 +669,16 @@ export function ApplicationsPage() {
                   <td className="py-2 pr-3">{m.responses}</td>
                   <td className="py-2 pr-3">
                     {m.eligibleApplications === 0 ? (
-                      <span className="text-xs text-gray-500">Waiting for applications to reach 30 days</span>
+                      <span className="text-xs text-slate-500">Waiting for applications to reach 30 days</span>
                     ) : (
                       <span>
                         <strong>{m.responseRate}%</strong>{' '}
-                        <span className="text-xs text-gray-500">
-                          (range {m.wilsonLower}% – {m.wilsonUpper}%)
+                        <span className="text-xs text-slate-500">
+                          (likely {m.wilsonLower}% – {m.wilsonUpper}%)
                         </span>
                         {m.notEnoughData && (
                           <span className="ml-2 text-xs bg-amber-100 text-amber-800 px-1.5 py-0.5 rounded">
-                            small sample (&lt; 30)
+                            few applications yet
                           </span>
                         )}
                       </span>
@@ -698,7 +699,7 @@ export function ApplicationsPage() {
                 <XAxis dataKey="stage" tick={{ fontSize: 12 }} />
                 <YAxis allowDecimals={false} />
                 <Tooltip />
-                <Bar dataKey="count" fill="#4f46e5" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="count" fill="#0d9488" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -706,7 +707,7 @@ export function ApplicationsPage() {
           <div className="border rounded p-4">
             <div className="flex justify-between items-center mb-2">
               <h4 className="text-sm font-semibold">How Long Companies Take to Reply</h4>
-              <span className="text-xs text-gray-500">
+              <span className="text-xs text-slate-500">
                 Typical wait: {responseTime?.medianDays != null ? `${responseTime.medianDays} days` : 'Not enough replies yet'}
               </span>
             </div>
@@ -727,15 +728,15 @@ export function ApplicationsPage() {
                 </LineChart>
               </ResponsiveContainer>
             ) : (
-              <div className="h-[220px] flex items-center justify-center text-xs text-gray-500">
+              <div className="h-[220px] flex items-center justify-center text-xs text-slate-500">
                 Log applications to see reply timing trends.
               </div>
             )}
           </div>
         </div>
 
-        <div className="bg-gray-50 border rounded p-3 text-xs text-gray-600 space-y-1">
-          <p className="font-semibold text-gray-700">Things to keep in mind</p>
+        <div className="bg-slate-50 border rounded p-3 text-xs text-slate-600 space-y-1">
+          <p className="font-semibold text-slate-700">Things to keep in mind</p>
           <ul className="list-disc list-inside space-y-0.5">
             <li>Rates only reflect the applications you log here, so they may not represent every job you applied to elsewhere.</li>
             <li>Different job sites and company types list different roles and seniority levels, so treat rate differences as hints rather than proof.</li>
