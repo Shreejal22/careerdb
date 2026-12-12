@@ -86,6 +86,9 @@ public class AuthService {
                         .email(normalizedEmail)
                         .role("USER")
                         .build());
+        if (user.getGoogleSub() != null && !user.getGoogleSub().equals(identity.subject())) {
+            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "This email is linked to a different Google account");
+        }
         if (user.getGoogleSub() == null) {
             user.setGoogleSub(identity.subject());
         }

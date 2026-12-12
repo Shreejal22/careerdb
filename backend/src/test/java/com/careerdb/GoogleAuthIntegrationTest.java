@@ -121,6 +121,20 @@ class GoogleAuthIntegrationTest {
     }
 
     @Test
+    void differentGoogleAccountCannotTakeOverLinkedEmail() throws Exception {
+        when(googleVerifier.verify("owner-token"))
+                .thenReturn(Optional.of(new GoogleIdTokenVerifier.GoogleIdentity("sub-owner", "reassigned@example.com")));
+        googleLogin("owner-token");
+
+        when(googleVerifier.verify("new-holder-token"))
+                .thenReturn(Optional.of(new GoogleIdTokenVerifier.GoogleIdentity("sub-new-holder", "reassigned@example.com")));
+        mockMvc.perform(post("/api/auth/google")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"credential\":\"new-holder-token\"}"))
+                .andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void invalidGoogleTokenIsRejected() throws Exception {
         mockMvc.perform(post("/api/auth/google")
                         .contentType(MediaType.APPLICATION_JSON)
