@@ -40,7 +40,7 @@ interface TrajectoryPayload {
 }
 
 const EXAMPLE_QUESTIONS = [
-  'Which fintech companies have the most people coming back after leaving?',
+  'Which fintech companies have the most people return after leaving?',
   'Top 5 IT services companies by headcount?',
   'Which companies have the fastest promotion speed?',
   'Compare Aranya Technologies and Meridian Infotech',
