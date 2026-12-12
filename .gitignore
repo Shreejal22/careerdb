@@ -42,3 +42,14 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
+### Python / ML ###
+ml/.venv/
+__pycache__/
+*.pyc
+
+### Browser Extension ###
+extension/node_modules/
+extension/dist/
+extension/playwright-report/
+extension/test-results/
+

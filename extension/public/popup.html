@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>CareerDB Logger</title>
+  <style>
+    body { font-family: system-ui, sans-serif; width: 310px; padding: 12px; margin: 0; font-size: 13px; color: #0f172a; }
+    label.field { display: block; font-weight: 600; margin: 8px 0 4px; font-size: 12px; }
+    input[type="text"], input[type="password"] { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 4px; }
+    label.check { display: flex; align-items: flex-start; gap: 8px; margin-top: 10px; font-size: 12px; cursor: pointer; }
+    button { margin-top: 10px; width: 100%; padding: 8px; background: #4f46e5; color: #fff; border: 0; border-radius: 4px; cursor: pointer; font-weight: 600; font-size: 12px; }
+    button.secondary { background: #f8fafc; color: #0f172a; border: 1px solid #cbd5e1; margin-top: 8px; }
+    .status { margin-top: 8px; font-size: 11px; color: #15803d; }
+  </style>
+</head>
+<body>
+  <strong>CareerDB Auto-Capture</strong>
+  <label class="field" for="apiUrl">CareerDB API URL</label>
+  <input id="apiUrl" type="text" placeholder="http://localhost:8080" />
+  <label class="field" for="token">Extension Token (from Settings)</label>
+  <input id="token" type="password" placeholder="cdbx_..." />
+
+  <label class="check">
+    <input id="autoLog" type="checkbox" />
+    <span><strong>Hands-free Auto-Log</strong> — automatically log submissions after a 5s Undo countdown</span>
+  </label>
+
+  <button id="saveBtn" type="button">Save Settings</button>
+  <button id="allSitesBtn" class="secondary" type="button">Enable on All Company Career Sites</button>
+  <div id="status" class="status"></div>
+  <script type="module" src="./popup.js"></script>
+</body>
+</html>

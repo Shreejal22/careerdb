@@ -7,6 +7,10 @@ import { TrajectoryPage } from './pages/TrajectoryPage';
 import { ComparePage } from './pages/ComparePage';
 import { AskPage } from './pages/AskPage';
 import { LoginPage } from './pages/LoginPage';
+import { ApplicationsPage } from './pages/ApplicationsPage';
+import { ReviewListPage } from './pages/ReviewListPage';
+import { SettingsPage } from './pages/SettingsPage';
+import { ListingCheckPage } from './pages/ListingCheckPage';
 
 const queryClient = new QueryClient();
 
@@ -122,7 +126,11 @@ function Header() {
         <nav className="flex items-center gap-2">
           <NavLink to="/compare" className={navClass}>Compare</NavLink>
           <NavLink to="/trajectory" className={navClass}>Trajectory</NavLink>
+          <NavLink to="/applications" className={navClass}>Applications</NavLink>
+          <NavLink to="/review" className={navClass}>Review</NavLink>
+          <NavLink to="/listings" className={navClass}>Risk Check</NavLink>
           <NavLink to="/ask" className={navClass}>Ask AI</NavLink>
+          <NavLink to="/settings" className={navClass}>Settings</NavLink>
           <NavLink to="/login" className={navClass}>
             {user ? user.email.split('@')[0] : 'Sign In'}
           </NavLink>
@@ -151,13 +159,17 @@ function App() {
                 path="/"
                 element={
                   <div className="text-center py-20 text-gray-500">
-                    Search and select a company above to view its analytics dashboard, or explore Compare, Trajectory, and Ask AI.
+                    Search and select a company above to view its analytics dashboard, or explore Compare, Trajectory, Applications, Risk Check, and Ask AI.
                   </div>
                 }
               />
               <Route path="/companies/:id" element={<CompanyDashboard />} />
               <Route path="/compare" element={<ComparePage />} />
               <Route path="/trajectory" element={<TrajectoryPage />} />
+              <Route path="/applications" element={<ApplicationsPage />} />
+              <Route path="/review" element={<ReviewListPage />} />
+              <Route path="/listings" element={<ListingCheckPage />} />
+              <Route path="/settings" element={<SettingsPage />} />
               <Route path="/ask" element={<AskPage />} />
               <Route path="/login" element={<LoginPage />} />
             </Routes>

@@ -1,0 +1,17 @@
+{
+  "name": "careerdb-extension",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && vite build",
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.50.0",
+    "@types/chrome": "^0.0.291",
+    "@types/node": "^22.10.0",
+    "typescript": "~5.6.2",
+    "vite": "^5.4.10"
+  }
+}
