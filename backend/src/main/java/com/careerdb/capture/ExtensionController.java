@@ -18,6 +18,7 @@ import java.time.ZoneOffset;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 @RestController
@@ -88,6 +89,11 @@ public class ExtensionController {
                     "status", "QUEUED_FOR_REVIEW",
                     "reviewItemId", reviewId
             ));
+        }
+
+        Optional<UUID> duplicate = matcherService.findRecentDuplicate(userId, company, role, appliedDate);
+        if (duplicate.isPresent()) {
+            return ResponseEntity.ok(Map.of("status", "DUPLICATE"));
         }
 
         UUID sourceId = resolveSourceId(body.site());

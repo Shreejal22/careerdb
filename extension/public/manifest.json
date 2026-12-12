@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "CareerDB Application Logger",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Automatically detects confirmed job submissions across ATS platforms and optional user-approved career sites. Never clicks, fills, or submits forms.",
   "permissions": [
     "storage",
@@ -19,7 +19,15 @@
     "https://*.recruitee.com/*",
     "https://wellfound.com/*",
     "https://www.naukri.com/*",
-    "https://www.indeed.com/*"
+    "https://www.indeed.com/*",
+    "https://internshala.com/*",
+    "https://*.internshala.com/*",
+    "https://unstop.com/*",
+    "https://*.unstop.com/*",
+    "https://www.instahyre.com/*",
+    "https://cutshort.io/*",
+    "https://*.cutshort.io/*",
+    "https://www.foundit.in/*"
   ],
   "optional_host_permissions": [
     "https://*/*",
@@ -47,9 +55,19 @@
         "https://*.recruitee.com/*",
         "https://wellfound.com/*",
         "https://www.naukri.com/*",
-        "https://www.indeed.com/*"
+        "https://www.indeed.com/*",
+        "https://internshala.com/*",
+        "https://*.internshala.com/*",
+        "https://unstop.com/*",
+        "https://*.unstop.com/*",
+        "https://www.instahyre.com/*",
+        "https://cutshort.io/*",
+        "https://*.cutshort.io/*",
+        "https://www.foundit.in/*"
       ],
-      "js": ["content.js"],
+      "js": [
+        "content.js"
+      ],
       "run_at": "document_idle"
     }
   ]

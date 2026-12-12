@@ -14,6 +14,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -24,6 +25,9 @@ import java.util.UUID;
 public class ApplicationMatcherService {
 
     private static final double AUTO_APPLY_CONFIDENCE_THRESHOLD = 0.85;
+    private static final int RECEIPT_COMPANY_WINDOW_DAYS = 7;
+    private static final int INGEST_DUPLICATE_WINDOW_DAYS = 3;
+    private static final String PLACEHOLDER_ROLE = "general role";
 
     private final JdbcTemplate jdbcTemplate;
     private final ApplicationService applicationService;
@@ -72,6 +76,33 @@ public class ApplicationMatcherService {
         List<Map<String, Object>> candidates = findCandidateApplications(
                 userId, signal.companyName(), senderDomain, signal.roleTitle(), receivedDate);
 
+        boolean isApplyReceipt = "applied_confirmation".equals(signal.signalType())
+                || "acknowledged".equals(signal.signalType());
+        if (candidates.isEmpty() && isApplyReceipt) {
+            // Extension-first: a receipt email for an application the extension already logged should
+            // attach to it even when the email's role wording differs from the job page.
+            List<Map<String, Object>> sameCompany = findCompanyApplications(
+                    userId, signal.companyName(), senderDomain,
+                    receivedDate.minusDays(RECEIPT_COMPANY_WINDOW_DAYS), receivedDate.plusDays(1));
+            String emailRole = signal.roleTitle() == null ? "" : signal.roleTitle().trim();
+            if (sameCompany.size() == 1) {
+                if (emailRole.isBlank() || PLACEHOLDER_ROLE.equalsIgnoreCase(emailRole)) {
+                    candidates = sameCompany;
+                } else {
+                    // Receipt names a different role than the only recent application: let the user decide
+                    // instead of silently merging into it or auto-creating a possible duplicate.
+                    return queueForReview(userId, messageHash, senderDomain, receivedDate, signal, sameCompany);
+                }
+            }
+        }
+
+        if ("applied_confirmation".equals(signal.signalType()) && candidates.size() == 1) {
+            UUID appId = (UUID) candidates.get(0).get("id");
+            UUID signalId = insertEmailSignal(userId, messageHash, senderDomain, signal.signalType(),
+                    signal.confidence(), appId, false);
+            return new MatchOutcome(signalId, false, false);
+        }
+
         String targetStatus = mapSignalToStatus(signal.signalType());
         if (candidates.size() == 1
                 && signal.confidence() >= AUTO_APPLY_CONFIDENCE_THRESHOLD
@@ -106,6 +137,18 @@ public class ApplicationMatcherService {
             return new MatchOutcome(signalId, true, false);
         }
 
+        return queueForReview(userId, messageHash, senderDomain, receivedDate, signal, candidates);
+    }
+
+    private MatchOutcome queueForReview(
+            UUID userId,
+            String messageHash,
+            String senderDomain,
+            LocalDate receivedDate,
+            ClassifiedSignal signal,
+            List<Map<String, Object>> candidates
+    ) {
+        String targetStatus = mapSignalToStatus(signal.signalType());
         UUID candidateAppId = candidates.isEmpty() ? null : (UUID) candidates.get(0).get("id");
         UUID signalId = insertEmailSignal(userId, messageHash, senderDomain, signal.signalType(),
                 signal.confidence(), candidateAppId, true);
@@ -133,6 +176,20 @@ public class ApplicationMatcherService {
         return new MatchOutcome(signalId, false, true);
     }
 
+    /**
+     * Returns an existing application for the same company and a compatible role logged within a few days
+     * of {@code appliedDate}, so repeated captures (extension re-fires, extension after email) never duplicate.
+     */
+    public Optional<UUID> findRecentDuplicate(UUID userId, String companyName, String roleTitle, LocalDate appliedDate) {
+        return findCompanyApplications(
+                userId, companyName, null,
+                appliedDate.minusDays(INGEST_DUPLICATE_WINDOW_DAYS), appliedDate.plusDays(INGEST_DUPLICATE_WINDOW_DAYS))
+                .stream()
+                .filter(row -> isSameIngestedRole(String.valueOf(row.get("role_name")), roleTitle))
+                .map(row -> (UUID) row.get("id"))
+                .findFirst();
+    }
+
     private List<Map<String, Object>> findCandidateApplications(
             UUID userId,
             String companyName,
@@ -140,8 +197,20 @@ public class ApplicationMatcherService {
             String roleTitle,
             LocalDate receivedDate
     ) {
-        LocalDate windowStart = receivedDate.minusDays(60);
-        LocalDate windowEnd = receivedDate.plusDays(2);
+        return findCompanyApplications(userId, companyName, senderDomain,
+                receivedDate.minusDays(60), receivedDate.plusDays(2))
+                .stream()
+                .filter(row -> roleMatches(String.valueOf(row.get("role_name")), roleTitle))
+                .toList();
+    }
+
+    private List<Map<String, Object>> findCompanyApplications(
+            UUID userId,
+            String companyName,
+            String senderDomain,
+            LocalDate windowStart,
+            LocalDate windowEnd
+    ) {
         List<Map<String, Object>> apps = jdbcTemplate.queryForList(
                 """
                 SELECT
@@ -163,25 +232,51 @@ public class ApplicationMatcherService {
 
         String normCompany = CompanyNameNormalizer.normalize(companyName == null ? "" : companyName);
         String domainStem = senderDomain == null ? "" : senderDomain.split("\\.")[0].toLowerCase(Locale.ROOT);
-        String normRole = roleTitle == null ? "" : roleTitle.trim().toLowerCase(Locale.ROOT);
 
         return apps.stream().filter(row -> {
             String appCompanyNorm = String.valueOf(row.get("company_norm")).toLowerCase(Locale.ROOT);
             String appCompanyCanon = String.valueOf(row.get("company_name")).toLowerCase(Locale.ROOT);
-            boolean companyMatch = (!normCompany.isBlank()
+            return (!normCompany.isBlank()
                     && (appCompanyNorm.contains(normCompany) || normCompany.contains(appCompanyNorm)
                     || appCompanyCanon.contains(normCompany)))
                     || (!domainStem.isBlank() && domainStem.length() >= 3 && appCompanyNorm.contains(domainStem));
-
-            if (!companyMatch) {
-                return false;
-            }
-            if (normRole.isBlank()) {
-                return true;
-            }
-            String appRole = String.valueOf(row.get("role_name")).toLowerCase(Locale.ROOT);
-            return appRole.contains(normRole) || normRole.contains(appRole) || sharesSignificantWord(appRole, normRole);
         }).toList();
+    }
+
+    private static boolean roleMatches(String appRoleRaw, String roleTitle) {
+        String normRole = roleTitle == null ? "" : roleTitle.trim().toLowerCase(Locale.ROOT);
+        if (normRole.isBlank()) {
+            return true;
+        }
+        String appRole = appRoleRaw == null ? "" : appRoleRaw.trim().toLowerCase(Locale.ROOT);
+        return appRole.contains(normRole) || normRole.contains(appRole) || sharesSignificantWord(appRole, normRole);
+    }
+
+    /** Stricter than {@link #roleMatches}: "Backend Engineer" and "Frontend Engineer" are different applications. */
+    private static boolean isSameIngestedRole(String appRoleRaw, String roleTitle) {
+        String normRole = normalizeTitle(roleTitle);
+        String appRole = normalizeTitle(appRoleRaw);
+        if (PLACEHOLDER_ROLE.equals(appRole)) {
+            return true;
+        }
+        return !normRole.isBlank() && !appRole.isBlank()
+                && (containsWords(appRole, normRole) || containsWords(normRole, appRole));
+    }
+
+    /** Whole-word containment: "platform engineer 1234" is not inside "platform engineer 12345". */
+    private static boolean containsWords(String haystack, String needle) {
+        return (" " + haystack + " ").contains(" " + needle + " ");
+    }
+
+    private static String normalizeTitle(String title) {
+        if (title == null) {
+            return "";
+        }
+        // "+" and "#" only matter as language suffixes (C++, C#), not as requisition markers (#1234)
+        return title.toLowerCase(Locale.ROOT)
+                .replaceAll("(?<![\\p{L}+])[+#]", " ")
+                .replaceAll("[^\\p{L}\\p{N}+#]+", " ")
+                .trim();
     }
 
     private static boolean sharesSignificantWord(String a, String b) {
@@ -259,6 +354,21 @@ public class ApplicationMatcherService {
         }
         if (dom.contains("wellfound") || dom.contains("angel.co")) {
             return lookupSourceByName("Wellfound");
+        }
+        if (dom.contains("internshala")) {
+            return lookupSourceByName("Internshala");
+        }
+        if (dom.contains("unstop")) {
+            return lookupSourceByName("Unstop");
+        }
+        if (dom.contains("instahyre")) {
+            return lookupSourceByName("Instahyre");
+        }
+        if (dom.contains("cutshort")) {
+            return lookupSourceByName("Cutshort");
+        }
+        if (dom.contains("foundit")) {
+            return lookupSourceByName("Foundit");
         }
         return lookupSourceByName("Direct");
     }

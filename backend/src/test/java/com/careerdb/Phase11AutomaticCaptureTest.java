@@ -48,6 +48,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 
 @SpringBootTest
 @ActiveProfiles("test")
@@ -287,6 +288,145 @@ class Phase11AutomaticCaptureTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"site\":\"Greenhouse\",\"company\":\"Stripe\",\"role\":\"SWE\"}"))
                 .andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void extensionFirstCaptureIsNotDuplicatedByRetriesOrGmailFallback() throws Exception {
+        AuthResponse user = registerUser("dedupe@example.com");
+        String userId = user.getUser().getId().toString();
+
+        MvcResult extTokRes = mockMvc.perform(post("/api/extension/token")
+                        .header("Authorization", "Bearer " + user.getAccessToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"label\":\"Dedupe\"}"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String extToken = objectMapper.readValue(extTokRes.getResponse().getContentAsString(),
+                new TypeReference<Map<String, Object>>() {}).get("token").toString();
+
+        String ingestBody = """
+                {"site":"Internshala","company":"Acme Labs","role":"Python Development Intern",
+                 "url":"https://internshala.com/internship/detail/python-123","timestamp":"%sT10:00:00Z"}
+                """.formatted(LocalDate.now());
+
+        mockMvc.perform(post("/api/applications/ingest")
+                        .header("Authorization", "Bearer " + extToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(ingestBody))
+                .andExpect(status().isCreated());
+
+        // Extension re-fires (SPA re-render / reload of thank-you page) -> DUPLICATE, no new row
+        MvcResult dupRes = mockMvc.perform(post("/api/applications/ingest")
+                        .header("Authorization", "Bearer " + extToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(ingestBody.replace("Python Development Intern", "Python Development")))
+                .andExpect(status().isOk())
+                .andReturn();
+        assertThat(dupRes.getResponse().getContentAsString()).contains("DUPLICATE");
+
+        // Gmail fallback: receipt email with differently-worded role attaches to the extension row
+        String signedState = tokenCryptoService.signState(userId + ":" + (System.currentTimeMillis() / 1000));
+        when(gmailApiClient.exchangeAuthorizationCode("auth-code-dedupe"))
+                .thenReturn(new OAuthTokens("dedupe-refresh", "dedupe-access", "https://www.googleapis.com/auth/gmail.readonly"));
+        mockMvc.perform(get("/api/integrations/gmail/callback")
+                        .param("code", "auth-code-dedupe")
+                        .param("state", signedState)
+                        .accept(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk());
+        mockMvc.perform(patch("/api/integrations/gmail/preferences")
+                        .header("Authorization", "Bearer " + user.getAccessToken())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"autoLogApplications\":true}"))
+                .andExpect(status().isOk());
+
+        when(gmailApiClient.refreshAccessToken("dedupe-refresh")).thenReturn("dedupe-access-2");
+        when(gmailApiClient.listMessageIds(eq("dedupe-access-2"), any()))
+                .thenReturn(new GmailMessagePage(List.of("msg-dedupe", "msg-other-role"), "cursor-d"));
+        when(gmailApiClient.fetchMetadata("dedupe-access-2", "msg-dedupe"))
+                .thenReturn(new GmailMessageMetadata("msg-dedupe", "jobs@lever.co", "lever.co",
+                        "Your application to Acme Labs was submitted", LocalDate.now()));
+        when(gmailApiClient.fetchFullContent("dedupe-access-2", "msg-dedupe"))
+                .thenReturn(new GmailMessageContent("msg-dedupe", "jobs@lever.co", "lever.co",
+                        "Your application to Acme Labs was submitted",
+                        "Your application to Acme Labs for Python Developer Intern was submitted.", LocalDate.now()));
+        // Receipt for a different role at the same company must not merge into the extension row
+        when(gmailApiClient.fetchMetadata("dedupe-access-2", "msg-other-role"))
+                .thenReturn(new GmailMessageMetadata("msg-other-role", "jobs@lever.co", "lever.co",
+                        "Your application to Acme Labs was submitted", LocalDate.now()));
+        when(gmailApiClient.fetchFullContent("dedupe-access-2", "msg-other-role"))
+                .thenReturn(new GmailMessageContent("msg-other-role", "jobs@lever.co", "lever.co",
+                        "Your application to Acme Labs was submitted",
+                        "Your application to Acme Labs for Data Analyst was submitted.", LocalDate.now()));
+
+        MvcResult syncRes = mockMvc.perform(post("/api/integrations/gmail/sync")
+                        .header("Authorization", "Bearer " + user.getAccessToken()))
+                .andExpect(status().isOk())
+                .andReturn();
+        Map<String, Object> syncBody = objectMapper.readValue(syncRes.getResponse().getContentAsString(), new TypeReference<>() {});
+        assertThat(syncBody.get("queuedForReviewCount")).isEqualTo(1);
+
+        Integer apps = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM job_application WHERE user_id = ?::uuid", Integer.class, userId);
+        Integer pendingReview = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM review_queue_item WHERE user_id = ?::uuid AND status = 'PENDING'", Integer.class, userId);
+        Integer linkedSignals = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM email_signal WHERE user_id = ?::uuid AND matched_application_id IS NOT NULL AND needs_review = FALSE",
+                Integer.class, userId);
+        String source = jdbcTemplate.queryForObject(
+                "SELECT js.name FROM job_application ja JOIN job_source js ON js.id = ja.source_id WHERE ja.user_id = ?::uuid",
+                String.class, userId);
+        assertThat(apps).isEqualTo(1);
+        assertThat(pendingReview).isEqualTo(1);
+        assertThat(linkedSignals).isEqualTo(1);
+        assertThat(source).isEqualTo("Internshala");
+
+        // A different role at the same company sharing only a generic word is a new application
+        mockMvc.perform(post("/api/applications/ingest")
+                        .header("Authorization", "Bearer " + extToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(ingestBody.replace("Python Development Intern", "Data Engineering Intern")))
+                .andExpect(status().isCreated());
+        Integer appsAfter = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM job_application WHERE user_id = ?::uuid", Integer.class, userId);
+        assertThat(appsAfter).isEqualTo(2);
+
+        // Punctuation-only variant of an existing title is the same application
+        mockMvc.perform(post("/api/applications/ingest")
+                        .header("Authorization", "Bearer " + extToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(ingestBody.replace("Python Development Intern", "Data-Engineering Intern")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("DUPLICATE"));
+        Integer appsFinal = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM job_application WHERE user_id = ?::uuid", Integer.class, userId);
+        assertThat(appsFinal).isEqualTo(2);
+
+        // "+" and "#" are significant: C++ and C# roles are distinct applications
+        for (String role : List.of("C++ Developer", "C# Developer")) {
+            mockMvc.perform(post("/api/applications/ingest")
+                            .header("Authorization", "Bearer " + extToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(ingestBody.replace("Python Development Intern", role)))
+                    .andExpect(status().isCreated());
+        }
+
+        // Requisition "#" is not significant
+        mockMvc.perform(post("/api/applications/ingest")
+                        .header("Authorization", "Bearer " + extToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(ingestBody.replace("Python Development Intern", "Platform Engineer #1234")))
+                .andExpect(status().isCreated());
+        mockMvc.perform(post("/api/applications/ingest")
+                        .header("Authorization", "Bearer " + extToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(ingestBody.replace("Python Development Intern", "Platform Engineer 1234")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("DUPLICATE"));
+        mockMvc.perform(post("/api/applications/ingest")
+                        .header("Authorization", "Bearer " + extToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(ingestBody.replace("Python Development Intern", "Platform Engineer 12345")))
+                .andExpect(status().isCreated());
     }
 
     private String createApplication(String token, String company, String role, String sourceId, LocalDate date) throws Exception {

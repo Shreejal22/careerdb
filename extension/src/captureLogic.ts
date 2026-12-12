@@ -20,6 +20,22 @@ export const ALLOWLISTED_SUFFIXES: Array<[string, string]> = [
   ['wellfound.com', 'Wellfound'],
   ['naukri.com', 'Naukri'],
   ['indeed.com', 'Indeed'],
+  ['internshala.com', 'Internshala'],
+  ['unstop.com', 'Unstop'],
+  ['instahyre.com', 'Instahyre'],
+  ['cutshort.io', 'Cutshort'],
+  ['foundit.in', 'Foundit'],
+];
+
+// Site-specific DOM hooks for boards whose pages lack JobPosting JSON-LD
+const SITE_SELECTORS: Array<[string, { company: string; role: string }]> = [
+  [
+    'internshala.com',
+    {
+      company: '.individual_internship_header .company_name, .company_and_premium .company_name, .company_name a, .company_name',
+      role: '.individual_internship_header .profile, .heading_4_5.profile, .profile_on_detail_page, .profile',
+    },
+  ],
 ];
 
 // Explicitly disabled domains whose terms disallow client tools
@@ -29,7 +45,7 @@ export const DISALLOWED_HOSTS = new Set<string>([
 ]);
 
 const CONFIRMATION_TEXT_RE =
-  /\b(application (?:has been )?(?:submitted|received)|thank you for applying|thanks for applying|we(?:'ve| have)? received your application|successfully applied|your application to .+ was sent)\b/i;
+  /\b(application (?:has been )?(?:submitted|received)|thank you for applying|thanks for applying|we(?:'ve| have)? received your application|successfully applied|applied successfully|you(?:'ve| have) successfully applied|application (?:sent|submitted) successfully|your application to .+ was sent)\b/i;
 
 export function getAllowedSiteName(hostname: string, allowAllWebsites = false): string | null {
   const lower = hostname.toLowerCase();
@@ -82,7 +98,19 @@ export function extractJobMetadata(hostname: string, href: string, doc: Document
     }
   }
 
-  // 2. Explicit hooks and semantic DOM metadata
+  // 2. Site-specific selectors (e.g. Internshala)
+  const lowerHost = hostname.toLowerCase();
+  for (const [suffix, selectors] of SITE_SELECTORS) {
+    if (lowerHost === suffix || lowerHost.endsWith('.' + suffix)) {
+      if (!company) company = doc.querySelector<HTMLElement>(selectors.company)?.textContent?.trim() || '';
+      if (!role) {
+        const siteRole = doc.querySelector<HTMLElement>(selectors.role)?.textContent?.trim() || '';
+        if (siteRole && !CONFIRMATION_TEXT_RE.test(siteRole) && siteRole.length <= 90) role = siteRole;
+      }
+    }
+  }
+
+  // 3. Explicit hooks and semantic DOM metadata
   if (!company) {
     const companyEl = doc.querySelector<HTMLElement>(
       '[data-careerdb-company], .company-name, meta[property="og:site_name"]',
@@ -103,7 +131,7 @@ export function extractJobMetadata(hostname: string, href: string, doc: Document
     }
   }
 
-  // 3. Fallback to document.title patterns ("Backend Engineer at Stripe", "Backend Engineer - Acme | Careers")
+  // 4. Fallback to document.title patterns ("Backend Engineer at Stripe", "Backend Engineer - Acme | Careers")
   if ((!company || !role) && doc.title) {
     const title = doc.title.trim();
     const atMatch = title.match(/^(.{3,70}?)\s+(?:at|@)\s+([A-Z][A-Za-z0-9&.' -]{1,50})/);
@@ -123,7 +151,7 @@ export function extractJobMetadata(hostname: string, href: string, doc: Document
     }
   }
 
-  // 4. Hostname / ATS path fallback (e.g. boards.greenhouse.io/stripe or careers.razorpay.com)
+  // 5. Hostname / ATS path fallback (e.g. boards.greenhouse.io/stripe or careers.razorpay.com)
   if (!company) {
     company = inferCompanyFromUrl(hostname, href);
   }
