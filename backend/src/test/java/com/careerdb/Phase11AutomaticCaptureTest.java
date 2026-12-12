@@ -340,36 +340,54 @@ class Phase11AutomaticCaptureTest {
 
         when(gmailApiClient.refreshAccessToken("dedupe-refresh")).thenReturn("dedupe-access-2");
         when(gmailApiClient.listMessageIds(eq("dedupe-access-2"), any()))
-                .thenReturn(new GmailMessagePage(List.of("msg-dedupe"), "cursor-d"));
+                .thenReturn(new GmailMessagePage(List.of("msg-dedupe", "msg-other-role"), "cursor-d"));
         when(gmailApiClient.fetchMetadata("dedupe-access-2", "msg-dedupe"))
                 .thenReturn(new GmailMessageMetadata("msg-dedupe", "jobs@lever.co", "lever.co",
                         "Your application to Acme Labs was submitted", LocalDate.now()));
         when(gmailApiClient.fetchFullContent("dedupe-access-2", "msg-dedupe"))
                 .thenReturn(new GmailMessageContent("msg-dedupe", "jobs@lever.co", "lever.co",
                         "Your application to Acme Labs was submitted",
-                        "Your application to Acme Labs for Backend Software Engineer was submitted.", LocalDate.now()));
+                        "Your application to Acme Labs for Python Developer Intern was submitted.", LocalDate.now()));
+        // Receipt for a different role at the same company must not merge into the extension row
+        when(gmailApiClient.fetchMetadata("dedupe-access-2", "msg-other-role"))
+                .thenReturn(new GmailMessageMetadata("msg-other-role", "jobs@lever.co", "lever.co",
+                        "Your application to Acme Labs was submitted", LocalDate.now()));
+        when(gmailApiClient.fetchFullContent("dedupe-access-2", "msg-other-role"))
+                .thenReturn(new GmailMessageContent("msg-other-role", "jobs@lever.co", "lever.co",
+                        "Your application to Acme Labs was submitted",
+                        "Your application to Acme Labs for Data Analyst was submitted.", LocalDate.now()));
 
         MvcResult syncRes = mockMvc.perform(post("/api/integrations/gmail/sync")
                         .header("Authorization", "Bearer " + user.getAccessToken()))
                 .andExpect(status().isOk())
                 .andReturn();
         Map<String, Object> syncBody = objectMapper.readValue(syncRes.getResponse().getContentAsString(), new TypeReference<>() {});
-        assertThat(syncBody.get("queuedForReviewCount")).isEqualTo(0);
+        assertThat(syncBody.get("queuedForReviewCount")).isEqualTo(1);
 
         Integer apps = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM job_application WHERE user_id = ?::uuid", Integer.class, userId);
         Integer pendingReview = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM review_queue_item WHERE user_id = ?::uuid AND status = 'PENDING'", Integer.class, userId);
         Integer linkedSignals = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM email_signal WHERE user_id = ?::uuid AND matched_application_id IS NOT NULL",
+                "SELECT COUNT(*) FROM email_signal WHERE user_id = ?::uuid AND matched_application_id IS NOT NULL AND needs_review = FALSE",
                 Integer.class, userId);
         String source = jdbcTemplate.queryForObject(
                 "SELECT js.name FROM job_application ja JOIN job_source js ON js.id = ja.source_id WHERE ja.user_id = ?::uuid",
                 String.class, userId);
         assertThat(apps).isEqualTo(1);
-        assertThat(pendingReview).isZero();
+        assertThat(pendingReview).isEqualTo(1);
         assertThat(linkedSignals).isEqualTo(1);
         assertThat(source).isEqualTo("Internshala");
+
+        // A different role at the same company sharing only a generic word is a new application
+        mockMvc.perform(post("/api/applications/ingest")
+                        .header("Authorization", "Bearer " + extToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(ingestBody.replace("Python Development Intern", "Data Engineering Intern")))
+                .andExpect(status().isCreated());
+        Integer appsAfter = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM job_application WHERE user_id = ?::uuid", Integer.class, userId);
+        assertThat(appsAfter).isEqualTo(2);
     }
 
     private String createApplication(String token, String company, String role, String sourceId, LocalDate date) throws Exception {
