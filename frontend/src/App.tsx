@@ -14,6 +14,8 @@ import { ListingCheckPage } from './pages/ListingCheckPage';
 import { humanize } from './labels';
 
 const queryClient = new QueryClient();
+// Cached queries belong to the previous account; drop them on sign-in/sign-out
+window.addEventListener('careerdb-auth-change', () => queryClient.clear());
 
 interface SearchResult {
   id: string;
