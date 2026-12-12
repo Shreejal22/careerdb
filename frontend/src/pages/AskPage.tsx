@@ -40,8 +40,8 @@ interface TrajectoryPayload {
 }
 
 const EXAMPLE_QUESTIONS = [
-  'Which fintech companies have the highest boomerang rate?',
-  'Top 5 companies by headcount in IT_SERVICES?',
+  'Which fintech companies have the most people return after leaving?',
+  'Top 5 IT services companies by headcount?',
   'Which companies have the fastest promotion speed?',
   'Compare Aranya Technologies and Meridian Infotech',
 ];
@@ -85,14 +85,14 @@ export function AskPage() {
       if (rows.length === 0) return null;
       return (
         <div className="bg-white p-4 rounded-lg border space-y-2">
-          <h4 className="font-semibold text-sm text-gray-800">{chart.title}</h4>
+          <h4 className="font-semibold text-sm text-slate-800">{chart.title}</h4>
           <ResponsiveContainer width="100%" height={260}>
             <BarChart data={rows} layout="vertical" margin={{ left: 20, right: 20 }}>
               <CartesianGrid strokeDasharray="3 3" />
               <XAxis type="number" />
               <YAxis type="category" dataKey="canonical_name" width={160} tick={{ fontSize: 12 }} />
               <Tooltip />
-              <Bar dataKey="value" fill="#4f46e5" radius={[0, 4, 4, 0]} />
+              <Bar dataKey="value" fill="#0d9488" radius={[0, 4, 4, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </div>
@@ -104,7 +104,7 @@ export function AskPage() {
       if (rows.length === 0) return null;
       return (
         <div className="bg-white p-4 rounded-lg border space-y-2">
-          <h4 className="font-semibold text-sm text-gray-800">{chart.title}</h4>
+          <h4 className="font-semibold text-sm text-slate-800">{chart.title}</h4>
           <ResponsiveContainer width="100%" height={260}>
             <BarChart data={rows} layout="vertical" margin={{ left: 20, right: 20 }}>
               <CartesianGrid strokeDasharray="3 3" />
@@ -123,14 +123,14 @@ export function AskPage() {
       if (traj.predictions && traj.predictions.length > 0) {
         return (
           <div className="bg-white p-4 rounded-lg border space-y-2">
-            <h4 className="font-semibold text-sm text-gray-800">{chart.title}</h4>
+            <h4 className="font-semibold text-sm text-slate-800">{chart.title}</h4>
             <ResponsiveContainer width="100%" height={240}>
               <BarChart data={traj.predictions} layout="vertical" margin={{ left: 20, right: 20 }}>
                 <CartesianGrid strokeDasharray="3 3" />
                 <XAxis type="number" domain={[0, 100]} unit="%" />
                 <YAxis type="category" dataKey="roleName" width={160} tick={{ fontSize: 12 }} />
                 <Tooltip />
-                <Bar dataKey="probabilityPercent" fill="#6366f1" radius={[0, 4, 4, 0]} />
+                <Bar dataKey="probabilityPercent" fill="#0d9488" radius={[0, 4, 4, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -139,8 +139,8 @@ export function AskPage() {
     }
 
     return (
-      <div className="bg-gray-50 p-4 rounded-lg border">
-        <h4 className="font-semibold text-sm text-gray-800 mb-2">{chart.title}</h4>
+      <div className="bg-slate-50 p-4 rounded-lg border">
+        <h4 className="font-semibold text-sm text-slate-800 mb-2">{chart.title}</h4>
         <pre className="text-xs overflow-x-auto">{JSON.stringify(chart.data, null, 2)}</pre>
       </div>
     );
@@ -148,11 +148,11 @@ export function AskPage() {
 
   return (
     <div className="space-y-6">
-      <div className="bg-white p-6 rounded-lg shadow space-y-4">
-        <h2 className="text-2xl font-bold text-gray-900">Ask-the-Data Assistant</h2>
-        <p className="text-sm text-gray-600">
-          Natural-language analytics powered by tool calling over 6 fixed, validated functions.
-          The LLM never writes or executes SQL, and all outputs enforce k = 5 k-anonymity.
+      <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 space-y-4">
+        <h2 className="text-2xl font-bold text-slate-900">Ask AI</h2>
+        <p className="text-sm text-slate-600">
+          Ask a question in plain English about companies, how long people stay, and where they go next.
+          Answers only use groups of 5 or more people, so no one can be identified.
         </p>
 
         <div className="flex flex-wrap gap-2">
@@ -164,7 +164,7 @@ export function AskPage() {
                 setQuestion(ex);
                 void submitQuestion(ex);
               }}
-              className="text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-700 px-3 py-1.5 rounded-full"
+              className="text-xs bg-brand-50 hover:bg-brand-100 text-brand-700 px-3 py-1.5 rounded-full"
             >
               {ex}
             </button>
@@ -182,13 +182,13 @@ export function AskPage() {
             type="text"
             value={question}
             onChange={(e) => setQuestion(e.target.value)}
-            placeholder="Ask a question about companies, tenure, boomerangs, or roles..."
+            placeholder="Ask about companies, roles, or how long people stay..."
             className="flex-1 border rounded p-2"
           />
           <button
             type="submit"
             disabled={loading || !question.trim()}
-            className="bg-indigo-600 text-white px-4 py-2 rounded font-medium disabled:opacity-50"
+            className="bg-brand-600 text-white px-4 py-2 rounded font-medium disabled:opacity-50"
           >
             {loading ? 'Asking...' : 'Ask'}
           </button>
@@ -202,29 +202,8 @@ export function AskPage() {
       )}
 
       {response && (
-        <div className="bg-white p-6 rounded-lg shadow space-y-4">
-          <div className="flex flex-wrap justify-between items-center gap-2 text-xs text-gray-500">
-            <span>
-              Mode:{' '}
-              <span className="font-medium text-gray-700">{response.model}</span>
-            </span>
-            <span>Latency: {response.latencyMs} ms</span>
-          </div>
-
-          <div className="text-gray-800 whitespace-pre-line">{response.answer}</div>
-
-          {response.toolCalls.length > 0 && (
-            <div className="space-y-1">
-              <p className="text-xs font-semibold text-gray-600">Validated Tool Calls</p>
-              <div className="flex flex-wrap gap-2">
-                {response.toolCalls.map((tc, idx) => (
-                  <span key={`${tc.toolName}-${idx}`} className="text-xs font-mono bg-gray-100 px-2 py-1 rounded">
-                    {tc.toolName}({JSON.stringify(tc.arguments)})
-                  </span>
-                ))}
-              </div>
-            </div>
-          )}
+        <div className="bg-white p-6 rounded-xl shadow-sm border border-slate-200 space-y-4">
+          <div className="text-slate-800 whitespace-pre-line">{response.answer}</div>
 
           {renderChart(response.chart)}
         </div>

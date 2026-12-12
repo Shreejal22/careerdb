@@ -24,7 +24,7 @@ export function HeadcountChart({ data }: { data: HeadcountData[] }) {
 
     const formatTooltipValue = (value: number | string | readonly (number | string)[] | undefined): [string, string] => {
         if (value === null || value === undefined) {
-            return ['Suppressed (k < 5)', 'Headcount'];
+            return ['Not enough data', 'Headcount'];
         }
         return [`${value} employees`, 'Headcount'];
     };
@@ -32,11 +32,11 @@ export function HeadcountChart({ data }: { data: HeadcountData[] }) {
     const hasSuppressed = data.some((d) => d.suppressed);
 
     return (
-        <div className="bg-white p-4 rounded-lg shadow">
+        <div className="bg-white p-4 rounded-xl shadow-sm border border-slate-200">
             <div className="flex justify-between items-center mb-4">
                 <h2 className="text-lg font-semibold">Monthly Headcount</h2>
                 {hasSuppressed && (
-                    <span className="text-xs text-gray-500">Months with &lt; 5 people suppressed</span>
+                    <span className="text-xs text-slate-500">Months with fewer than 5 people are hidden for privacy</span>
                 )}
             </div>
             <ResponsiveContainer width="100%" height={300}>
@@ -54,7 +54,7 @@ export function HeadcountChart({ data }: { data: HeadcountData[] }) {
                         labelFormatter={formatTooltipLabel}
                         formatter={formatTooltipValue}
                     />
-                    <Line type="monotone" dataKey="headcount" stroke="#8884d8" strokeWidth={2} dot={false} connectNulls={false} />
+                    <Line type="monotone" dataKey="headcount" stroke="#0d9488" strokeWidth={2} dot={false} connectNulls={false} />
                 </LineChart>
             </ResponsiveContainer>
         </div>
