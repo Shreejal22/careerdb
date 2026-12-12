@@ -267,7 +267,7 @@ public class ApplicationMatcherService {
         if (title == null) {
             return "";
         }
-        return title.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
+        return title.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}+#]+", " ").trim();
     }
 
     private static boolean sharesSignificantWord(String a, String b) {

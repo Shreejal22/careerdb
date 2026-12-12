@@ -400,6 +400,15 @@ class Phase11AutomaticCaptureTest {
         Integer appsFinal = jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM job_application WHERE user_id = ?::uuid", Integer.class, userId);
         assertThat(appsFinal).isEqualTo(2);
+
+        // "+" and "#" are significant: C++ and C# roles are distinct applications
+        for (String role : List.of("C++ Developer", "C# Developer")) {
+            mockMvc.perform(post("/api/applications/ingest")
+                            .header("Authorization", "Bearer " + extToken)
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(ingestBody.replace("Python Development Intern", role)))
+                    .andExpect(status().isCreated());
+        }
     }
 
     private String createApplication(String token, String company, String role, String sourceId, LocalDate date) throws Exception {
