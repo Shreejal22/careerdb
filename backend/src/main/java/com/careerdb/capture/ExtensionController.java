@@ -93,10 +93,7 @@ public class ExtensionController {
 
         Optional<UUID> duplicate = matcherService.findRecentDuplicate(userId, company, role, appliedDate);
         if (duplicate.isPresent()) {
-            return ResponseEntity.ok(Map.of(
-                    "status", "DUPLICATE",
-                    "applicationId", duplicate.get()
-            ));
+            return ResponseEntity.ok(Map.of("status", "DUPLICATE"));
         }
 
         UUID sourceId = resolveSourceId(body.site());
