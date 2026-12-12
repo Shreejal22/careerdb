@@ -422,6 +422,11 @@ class Phase11AutomaticCaptureTest {
                         .content(ingestBody.replace("Python Development Intern", "Platform Engineer 1234")))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("DUPLICATE"));
+        mockMvc.perform(post("/api/applications/ingest")
+                        .header("Authorization", "Bearer " + extToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(ingestBody.replace("Python Development Intern", "Platform Engineer 12345")))
+                .andExpect(status().isCreated());
     }
 
     private String createApplication(String token, String company, String role, String sourceId, LocalDate date) throws Exception {

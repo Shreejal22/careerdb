@@ -260,7 +260,12 @@ public class ApplicationMatcherService {
             return true;
         }
         return !normRole.isBlank() && !appRole.isBlank()
-                && (appRole.contains(normRole) || normRole.contains(appRole));
+                && (containsWords(appRole, normRole) || containsWords(normRole, appRole));
+    }
+
+    /** Whole-word containment: "platform engineer 1234" is not inside "platform engineer 12345". */
+    private static boolean containsWords(String haystack, String needle) {
+        return (" " + haystack + " ").contains(" " + needle + " ");
     }
 
     private static String normalizeTitle(String title) {
