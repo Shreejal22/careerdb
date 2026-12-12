@@ -126,7 +126,7 @@ function Header() {
           <CompanySearch />
         </div>
 
-        <nav className="flex flex-wrap items-center gap-1">
+        <nav className="flex flex-wrap items-center gap-0.5">
           <NavLink to="/applications" className={navClass}>Applications</NavLink>
           <NavLink to="/review" className={navClass}>To Review</NavLink>
           <NavLink to="/compare" className={navClass}>Compare</NavLink>
@@ -144,7 +144,7 @@ function Header() {
               }`
             }
           >
-            {user ? user.email.split('@')[0] : 'Sign in'}
+            {user ? <span className="inline-block max-w-[9rem] truncate align-bottom">{user.email.split('@')[0]}</span> : 'Sign in'}
           </NavLink>
         </nav>
       </div>

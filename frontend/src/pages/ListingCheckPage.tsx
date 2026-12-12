@@ -110,7 +110,7 @@ export function ListingCheckPage() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <div>
               <label className="block text-xs font-medium text-slate-600 mb-1">
-                Claimed Company (optional)
+                Company Name (optional)
               </label>
               <input
                 type="text"
@@ -134,7 +134,7 @@ export function ListingCheckPage() {
             </div>
             <div>
               <label className="block text-xs font-medium text-slate-600 mb-1">
-                Application Link Host (optional)
+                Apply Link (optional)
               </label>
               <input
                 type="text"
