@@ -138,6 +138,58 @@ test.describe('CareerDB Extension Capture Prompt Fixtures', () => {
     expect(sent.role).toBe('Payments Backend Engineer');
   });
 
+  test('auto-logs Internshala applications using site-specific selectors', async ({ page }) => {
+    const requests: string[] = [];
+    await page.route('http://localhost:8080/api/applications/ingest', async (route) => {
+      requests.push(route.request().postData() ?? '');
+      await route.fulfill({ status: 201, body: '{"status":"LOGGED"}' });
+    });
+
+    await page.setContent(`
+      <html>
+        <head><title>Python Development Internship at Acme Labs in Bangalore - Internshala</title></head>
+        <body>
+          <div class="individual_internship_header">
+            <div class="heading_4_5 profile">Python Development</div>
+            <div class="company_name"><a>Acme Labs</a></div>
+          </div>
+          <div class="modal">Your application has been submitted successfully</div>
+        </body>
+      </html>
+    `);
+
+    await page.addScriptTag({ content: distContentJs() });
+    await page.evaluate(() => {
+      const mount = (window as unknown as {
+        __careerdbMount: (
+          h: string,
+          cb: (p: unknown) => Promise<void>,
+          opts: { autoLog?: boolean; undoDelayMs?: number },
+        ) => boolean;
+      }).__careerdbMount;
+      mount(
+        'internshala.com',
+        async (payload: unknown) => {
+          await fetch('http://localhost:8080/api/applications/ingest', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', Authorization: 'Bearer cdbx_test' },
+            body: JSON.stringify(payload),
+          });
+        },
+        { autoLog: true, undoDelayMs: 250 },
+      );
+    });
+
+    const dialog = page.locator('#careerdb-capture-prompt');
+    await expect(dialog).toContainText('Acme Labs');
+    await expect(dialog).toBeHidden({ timeout: 3000 });
+    expect(requests).toHaveLength(1);
+    const sent = JSON.parse(requests[0]);
+    expect(sent.site).toBe('Internshala');
+    expect(sent.company).toBe('Acme Labs');
+    expect(sent.role).toBe('Python Development');
+  });
+
   test('does nothing on disallowed or non-allowlisted sites', async ({ page }) => {
     await page.setContent(`
       <html>
