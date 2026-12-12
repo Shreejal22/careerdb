@@ -267,7 +267,11 @@ public class ApplicationMatcherService {
         if (title == null) {
             return "";
         }
-        return title.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}+#]+", " ").trim();
+        // "+" and "#" only matter as language suffixes (C++, C#), not as requisition markers (#1234)
+        return title.toLowerCase(Locale.ROOT)
+                .replaceAll("(?<![\\p{L}+])[+#]", " ")
+                .replaceAll("[^\\p{L}\\p{N}+#]+", " ")
+                .trim();
     }
 
     private static boolean sharesSignificantWord(String a, String b) {

@@ -409,6 +409,19 @@ class Phase11AutomaticCaptureTest {
                             .content(ingestBody.replace("Python Development Intern", role)))
                     .andExpect(status().isCreated());
         }
+
+        // Requisition "#" is not significant
+        mockMvc.perform(post("/api/applications/ingest")
+                        .header("Authorization", "Bearer " + extToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(ingestBody.replace("Python Development Intern", "Platform Engineer #1234")))
+                .andExpect(status().isCreated());
+        mockMvc.perform(post("/api/applications/ingest")
+                        .header("Authorization", "Bearer " + extToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(ingestBody.replace("Python Development Intern", "Platform Engineer 1234")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("DUPLICATE"));
     }
 
     private String createApplication(String token, String company, String role, String sourceId, LocalDate date) throws Exception {
