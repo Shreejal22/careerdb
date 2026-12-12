@@ -100,7 +100,7 @@ class GoogleAuthIntegrationTest {
     }
 
     @Test
-    void googleSignInLinksExistingPasswordAccount() throws Exception {
+    void googleSignInLinksExistingAccountAndDropsUnverifiedPassword() throws Exception {
         MvcResult reg = mockMvc.perform(post("/api/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(new RegisterRequest("linked@example.com", "password123"))))
@@ -113,11 +113,11 @@ class GoogleAuthIntegrationTest {
         AuthResponse viaGoogle = googleLogin("link-token");
         assertThat(viaGoogle.getUser().getId()).isEqualTo(registered.getUser().getId());
 
-        // Password still works after linking
+        // The unverified password could have been set by someone else, so linking removes it
         mockMvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"email\":\"linked@example.com\",\"password\":\"password123\"}"))
-                .andExpect(status().isOk());
+                .andExpect(status().isUnauthorized());
     }
 
     @Test

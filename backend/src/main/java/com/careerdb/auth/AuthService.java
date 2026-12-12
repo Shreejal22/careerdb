@@ -90,6 +90,10 @@ public class AuthService {
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "This email is linked to a different Google account");
         }
         if (user.getGoogleSub() == null) {
+            if (!user.isEmailVerified()) {
+                // Nobody proved they owned this email when the password was set; drop it now that Google has
+                user.setPasswordHash(null);
+            }
             user.setGoogleSub(identity.subject());
         }
         user.setEmailVerified(true);
